@@ -20,3 +20,40 @@
 - TypeScript
 - Vite
 - pnpm
+
+## 本地开发
+
+### 环境要求
+
+- Node.js 22.23.2
+- pnpm 11.21.0
+
+### 安装依赖
+
+```bash
+pnpm install
+```
+
+### 启动开发服务器
+
+```bash
+pnpm dev
+```
+
+### 工程检查
+
+```bash
+pnpm check
+```
+
+### 生产构建
+
+```bash
+pnpm build
+```
+
+### 生产预览
+
+```bash
+pnpm preview
+```
