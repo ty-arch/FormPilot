@@ -1,7 +1,7 @@
-import { useState } from 'react';
 import type { FormField } from './types/field';
 import Field from './components/Field';
 import { MoveDirection } from './consts';
+import useLocalStorage from './hooks/useLocalStorage';
 
 const INITIAL_FIELDS: FormField[] = [
   { id: 'a', label: '姓名' },
@@ -10,7 +10,7 @@ const INITIAL_FIELDS: FormField[] = [
 ];
 
 export default function App() {
-  const [fields, setFields] = useState(INITIAL_FIELDS);
+  const [fields, setFields] = useLocalStorage('formpilot-fields', INITIAL_FIELDS);
 
   const handleAddField = () => {
     const uuid = crypto.randomUUID();
@@ -61,6 +61,7 @@ export default function App() {
       <h1>FormPilot</h1>
       <div>
         <button onClick={handleAddField}>添加字段</button>
+        <button onClick={() => setFields(INITIAL_FIELDS)}>恢复默认表单</button>
       </div>
       {fields.map((field, index) => {
         return (
