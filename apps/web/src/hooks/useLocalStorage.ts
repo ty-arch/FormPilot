@@ -19,7 +19,10 @@ export default function useLocalStorage<T>(
 
   useEffect(() => {
     try {
+      const measure = import.meta.env.DEV && key.includes(':perf-');
+      const start = measure ? performance.now() : 0;
       localStorage.setItem(key, JSON.stringify(localState));
+      if (measure) performance.measure(`保存 · ${key}`, { start });
     } catch (e) {
       console.error(`写入本地缓存失败，key=${key}`, e);
     }

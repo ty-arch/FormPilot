@@ -1,0 +1,326 @@
+body:has(.editor) {
+  margin: 0;
+}
+.editor,
+.editor * {
+  box-sizing: border-box;
+}
+.editor {
+  min-height: 100dvh;
+  color: #163f38;
+  background:
+    radial-gradient(#cfded9 0.9px, transparent 1px) 0 0/19px 19px,
+    #f1f6f4;
+  font:
+    15px/1.6 system-ui,
+    'Microsoft YaHei',
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.editor :is(button, input) {
+  font: inherit;
+}
+.editor button {
+  border: 0;
+  border-radius: 9px;
+  padding: 9px 16px;
+  cursor: pointer;
+}
+.editor :focus-visible {
+  outline: 3px solid #70c4ae;
+  outline-offset: 2px;
+}
+.editor-bar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  background: #113f39;
+  color: white;
+  padding: 14px 4%;
+}
+.editor-bar strong {
+  font-size: 19px;
+}
+.editor-bar span {
+  padding-left: 24px;
+  border-left: 1px solid #ffffff45;
+  min-width: 0;
+}
+.editor-bar button {
+  margin-left: auto;
+  background: #aff1d6;
+  color: #104838;
+  font-weight: 600;
+  flex: none;
+}
+.editor-bar button:hover {
+  background: white;
+}
+.editor-grid {
+  display: grid;
+  grid-template-columns: clamp(180px, 18vw, 235px) minmax(0, 1fr) clamp(220px, 21vw, 290px);
+  gap: clamp(14px, 2vw, 32px);
+  align-items: start;
+  max-width: 1440px;
+  margin: auto;
+  padding: 36px 4%;
+}
+.editor-preview {
+  display: flex;
+  justify-content: center;
+  padding: 36px 4%;
+}
+.editor-panel,
+.editor-canvas {
+  min-width: 0;
+  background: white;
+  border: 1px solid #d8e5df;
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 6px 22px #163f380a;
+}
+.editor-panel h2 {
+  margin: 0 0 16px;
+  font-size: 17px;
+}
+.library button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 10px;
+  background: #f4f8f6;
+  color: #47615b;
+  cursor: pointer;
+}
+.library span {
+  background: #d8f1e6;
+  color: #116c54;
+  border-radius: 7px;
+  width: 28px;
+  font: bold 16px/28px system-ui;
+}
+.editor-canvas {
+  padding: clamp(12px, 2vw, 32px);
+}
+.editor-canvas header {
+  margin: 8px 14px 20px;
+  border-bottom: 1px solid #e1ebe6;
+  padding-bottom: 20px;
+}
+.editor-canvas small {
+  color: #146d57;
+  font-weight: 600;
+}
+.editor-canvas h1 {
+  margin: 8px 0 0;
+  font-size: 26px;
+}
+.editor p {
+  color: #59726b;
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+.library button:hover {
+  background: #dfefe8;
+  color: #105c49;
+}
+.editor-field {
+  position: relative;
+  container-type: inline-size;
+  border: 1px solid transparent;
+  border-radius: 12px;
+}
+.field-content {
+  padding: 14px;
+  cursor: pointer;
+}
+.editor-field label {
+  padding-right: 164px;
+  min-height: 32px;
+}
+.field-actions {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  display: flex;
+  gap: 4px;
+}
+.field-actions button {
+  min-height: 34px;
+  padding: 4px 10px;
+  font-size: 13px;
+  color: #246452;
+  background: #e4f1ec;
+  border-radius: 7px;
+}
+.field-actions .field-delete {
+  background: #fff0ef;
+  color: #a53932;
+}
+.field-actions button:enabled:hover {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.field-actions button:disabled {
+  background: #f4f6f5;
+  color: #8c9994;
+  cursor: not-allowed;
+}
+@container (max-width: 348px) {
+  .editor-field label {
+    padding-right: 0;
+    min-height: 0;
+  }
+  .field-actions {
+    position: static;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    padding: 0 14px 14px;
+  }
+  .field-actions button {
+    min-height: 40px;
+  }
+}
+.editor-field:hover {
+  background: #f6faf9;
+}
+.editor-field[data-selected='true'] {
+  background: #effaf5;
+  border-color: #269276;
+  box-shadow: inset 3px 0 #269276;
+}
+.editor-field select:invalid,
+.editor-field input::placeholder {
+  color: #687b76;
+}
+.properties code {
+  color: #196752;
+  background: #edf7f1;
+  border-radius: 5px;
+  padding: 4px 8px;
+}
+.properties label {
+  display: block;
+  margin: 18px 0 7px;
+}
+.properties input:not([type='checkbox']) {
+  min-width: 0;
+  width: 100%;
+  padding: 9px;
+  border: 1px solid #afbfbb;
+  border-radius: 8px;
+  color: inherit;
+}
+.editor .schema-form__error {
+  color: #ab3030;
+  margin-top: 6px;
+}
+.properties .property-check {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+  margin: 12px 0 0;
+  cursor: pointer;
+}
+.properties .property-check + .property-check {
+  margin-top: 0;
+  border-top: 1px solid #e1ebe6;
+}
+.property-check input {
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  cursor: pointer;
+  accent-color: #146d57;
+}
+.field-content :is(input, select):disabled {
+  pointer-events: none;
+  color: #657570;
+  background: #eef2f1;
+}
+.properties > button {
+  background: #fff2f1;
+  color: #a53932;
+  margin-top: 24px;
+  width: 100%;
+}
+.properties > button:hover {
+  background: #ffe0dc;
+}
+.option-list {
+  min-width: 0;
+  margin: 18px 0 0;
+  padding: 0;
+  border: 0;
+}
+.option-row {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0;
+}
+.option-row button {
+  flex: none;
+  color: #a53932;
+  background: #fff2f1;
+  padding: 6px 9px;
+}
+.option-row button:disabled {
+  color: #71817b;
+  background: #eef2f1;
+  cursor: not-allowed;
+}
+.option-add {
+  width: 100%;
+  margin-top: 6px;
+  background: #e4f1ec;
+  color: #146d57;
+}
+.option-list button:enabled:hover {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+@media (max-width: 850px) {
+  .editor-grid {
+    grid-template-columns: minmax(0, 1fr) 220px;
+    padding-top: 18px;
+  }
+  .library {
+    grid-column: 1/-1;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 12px;
+  }
+  .library h2 {
+    margin: 0;
+    flex: none;
+  }
+  .library button {
+    margin: 0;
+    justify-content: center;
+    padding: 7px;
+  }
+}
+@media (max-width: 640px) {
+  .editor-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .editor-bar {
+    gap: 10px;
+  }
+  .editor-bar span,
+  .library h2,
+  .library span {
+    display: none;
+  }
+  .library button {
+    font-size: 14px;
+    padding: 8px 0;
+  }
+  .editor-bar button {
+    padding: 8px 12px;
+  }
+  .editor :is(input, select) {
+    font-size: 16px;
+  }
+}
