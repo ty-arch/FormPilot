@@ -4,201 +4,88 @@ import ComponentPanel from './ComponentPanel';
 import EditorCanvas from './EditorCanvas';
 import PropertyPanel from './PropertyPanel';
 import './index.css';
-import type {
-  ChangeBaseProperty,
-  ChangeOtherProperty,
-  FormErrors,
-  FormField,
-  FormSchema,
-  FormValues,
-} from '../../types/form';
-import useLocalStorage from '../../hooks/useLocalStorage';
+import type { FormField, FormSchema } from '../../types/form';
+import type { FieldUpdate } from '../../types/editor';
+import useFormEditor from '../../hooks/useFormEditor';
 import FormRenderer from '../FormRenderer';
-import { MoveDirection } from '../../consts';
+import type { MoveDirection } from '../../consts';
 import getSubmitValues from '../../utils/getSubmitValues';
 import validateForm from '../../utils/validateForm';
-import { readLegacyDraft } from '../../utils/readLegacyDraft';
 
 interface FormEditorProps {
   initialSchema: FormSchema;
 }
 
 export default function FormEditor({ initialSchema }: FormEditorProps) {
-  const [legacy] = useState(() => readLegacyDraft(initialSchema));
-  const [schema, setSchema] = useLocalStorage(
-    `formpilot:schema:${initialSchema.id}:v2`,
-    legacy.schema,
-  );
-  const [formValues, setFormValues] = useLocalStorage<FormValues>(
-    `formpilot:values:userId:${schema.id}:v2`,
-    legacy.values,
-  );
+  const { state, dispatch, flush, saveFailed } = useFormEditor(initialSchema);
+  const { schema, formValues, selectedFieldId, errors } = state;
   const [isPreview, setIsPreview] = useState(false);
-  const [selectedFieldId, setSelectedFieldId] = useState('');
-  const [errors, setErrors] = useState<FormErrors>({});
 
   const selectedField = useMemo(() => {
     return schema.fields.find((field) => field.id === selectedFieldId);
   }, [selectedFieldId, schema.fields]);
 
   const handleChangePreview = () => {
-    setErrors({});
+    flush();
+    dispatch({ type: 'CLEAR_ERRORS' });
     setIsPreview(!isPreview);
   };
 
   const handleSubmit = () => {
     const submitValues = getSubmitValues(schema.fields, formValues);
     const result = validateForm(schema.fields, submitValues);
-    setErrors(result);
-    if (Object.keys(result).length > 0) {
-      return;
-    }
-    console.log(submitValues);
+    dispatch({ type: 'SET_ERRORS', errors: result });
+    if (!Object.keys(result).length) console.log(submitValues);
   };
 
   const handleFormChange = useCallback(
-    (key: string, val: string) => {
-      setFormValues((prev) => ({ ...prev, [key]: val }));
+    (fieldId: string, value: string) => {
+      dispatch({ type: 'CHANGE_FIELD_VALUE', fieldId, value });
     },
-    [setFormValues],
+    [dispatch],
   );
 
-  const handlePreviewFormChange = useCallback(
-    (key: string, val: string) => {
-      setFormValues((prev) => ({ ...prev, [key]: val }));
-      if (Object.hasOwn(errors, key)) {
-        const field = schema.fields.find((item) => item.id === key);
-        if (!field) return;
-        const result = validateForm([field], { [key]: val });
-        setErrors((prev) => {
-          const next = { ...prev };
-          delete next[key];
-          return { ...next, ...result };
-        });
-      }
+  const handleSelect = useCallback(
+    (fieldId: string) => {
+      dispatch({ type: 'SELECT_FIELD', fieldId });
     },
-    [setFormValues, schema.fields, errors],
+    [dispatch],
   );
-
-  const handleReset = useCallback(() => {
-    setErrors({});
-    setFormValues({});
-  }, [setFormValues]);
-
-  const handleSelect = useCallback((id: string) => {
-    setSelectedFieldId(id);
-  }, []);
 
   const handleDeleteField = useCallback(
     (fieldId: string) => {
-      setSelectedFieldId((prev) => (prev === fieldId ? '' : prev));
-      setSchema((prev) => {
-        return {
-          ...prev,
-          fields: prev.fields.filter((field) => field.id !== fieldId),
-        };
-      });
-      setFormValues((prev) => {
-        const nextValues = { ...prev };
-        delete nextValues[fieldId];
-        return nextValues;
-      });
+      dispatch({ type: 'DELETE_FIELD', fieldId });
     },
-    [setSchema, setFormValues, setSelectedFieldId],
+    [dispatch],
   );
 
-  const handleChangeProperty: ChangeBaseProperty = useCallback(
-    (key, val) => {
-      setSchema((prev) => {
-        return {
-          ...prev,
-          fields: prev.fields.map((field) =>
-            field.id === selectedFieldId
-              ? {
-                  ...field,
-                  [key]: val,
-                }
-              : field,
-          ),
-        };
-      });
+  const handleUpdate = useCallback(
+    (update: FieldUpdate) => {
+      dispatch({ type: 'UPDATE_FIELD', fieldId: selectedFieldId, ...update });
     },
-    [selectedFieldId, setSchema],
-  );
-
-  const handleChangeOtherProperty: ChangeOtherProperty = useCallback(
-    (key, val) => {
-      if (key === 'options' && selectedField?.type === 'select' && Array.isArray(val)) {
-        if (!val.length) return;
-        const id = selectedField.id;
-        if (formValues[id] && !val.some((option) => option.value === formValues[id])) {
-          setFormValues((prev) => {
-            const next = { ...prev };
-            delete next[id];
-            return next;
-          });
-        }
-      }
-      setSchema((prev) => ({
-        ...prev,
-        fields: prev.fields.map((field) =>
-          field.id === selectedFieldId ? { ...field, [key]: val } : field,
-        ),
-      }));
-    },
-    [selectedField, selectedFieldId, formValues, setFormValues, setSchema],
+    [dispatch, selectedFieldId],
   );
 
   const handleAddFormField = useCallback(
-    (newField: FormField) => {
-      setSchema((prev) => ({
-        ...prev,
-        fields: [...prev.fields, newField],
-      }));
-      setSelectedFieldId(newField.id);
+    (field: FormField) => {
+      dispatch({ type: 'ADD_FIELD', field });
     },
-    [setSchema, setSelectedFieldId],
+    [dispatch],
   );
 
   const handleMoveField = useCallback(
-    (id: string, moveDirection: MoveDirection) => {
-      setSchema((prev) => {
-        const nextFields = [...prev.fields];
-        const index = nextFields.findIndex(({ id: fieldId }) => fieldId === id);
-        if (index === -1) {
-          return prev;
-        }
-        let targetIndex = 0;
-        switch (moveDirection) {
-          case MoveDirection.up:
-            if (index === 0) {
-              return prev;
-            }
-            targetIndex = index - 1;
-            break;
-          case MoveDirection.down:
-            if (index === nextFields.length - 1) {
-              return prev;
-            }
-            targetIndex = index + 1;
-            break;
-          default:
-            return prev;
-        }
-        const temp = nextFields[index];
-        nextFields[index] = nextFields[targetIndex];
-        nextFields[targetIndex] = temp;
-        return {
-          ...prev,
-          fields: nextFields,
-        };
-      });
+    (fieldId: string, direction: MoveDirection) => {
+      dispatch({ type: 'MOVE_FIELD', fieldId, direction });
     },
-    [setSchema],
+    [dispatch],
   );
-
   return (
-    <div className="editor">
+    <div className="editor" onBlur={flush}>
+      {saveFailed && (
+        <div role="alert">
+          草稿未保存，请勿刷新。<button onClick={flush}>重试</button>
+        </div>
+      )}
       <EditorHeader
         title={schema.title}
         isPreview={isPreview}
@@ -212,8 +99,8 @@ export default function FormEditor({ initialSchema }: FormEditorProps) {
             onSubmit={handleSubmit}
             schema={schema}
             formValues={formValues}
-            onFormChange={handlePreviewFormChange}
-            onReset={handleReset}
+            onFormChange={handleFormChange}
+            onReset={() => dispatch({ type: 'RESET_FORM' })}
           />
         ) : (
           <EditorCanvas
@@ -232,8 +119,8 @@ export default function FormEditor({ initialSchema }: FormEditorProps) {
           <PropertyPanel
             selectedFieldId={selectedFieldId}
             selectedField={selectedField}
-            onChangeProperty={handleChangeProperty}
-            onChangeOtherProperty={handleChangeOtherProperty}
+            onUpdate={handleUpdate}
+
             onDeleteField={handleDeleteField}
           />
         )}

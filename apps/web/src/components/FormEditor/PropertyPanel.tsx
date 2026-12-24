@@ -1,4 +1,6 @@
-import type { ChangeBaseProperty, ChangeOtherProperty, FormField } from '../../types/form';
+import { memo } from 'react';
+import type { FieldUpdate } from '../../types/editor';
+import type { ChangeBaseProperty, FormField } from '../../types/form';
 import { assertNever } from '../../utils/assertNever';
 import DateProperty from './DateProperty';
 import InputProperty from './InputProperty';
@@ -7,30 +9,36 @@ import SelectProperty from './SelectProperty';
 interface PropertyPanelProps {
   selectedFieldId: string;
   onDeleteField: (id: string) => void;
-  onChangeProperty: ChangeBaseProperty;
-  onChangeOtherProperty: ChangeOtherProperty;
+  onUpdate: (update: FieldUpdate) => void;
   selectedField?: FormField;
 }
 
-export default function PropertyPanel({
+export default memo(function PropertyPanel({
   selectedFieldId,
   onDeleteField,
-  onChangeProperty,
-  onChangeOtherProperty,
+  onUpdate,
   selectedField,
 }: PropertyPanelProps) {
+  const onChangeProperty: ChangeBaseProperty = (key, value) => {
+    if (selectedField) onUpdate({ fieldType: selectedField.type, patch: { [key]: value } });
+  };
   const renderOtherProperty = () => {
     if (selectedField) {
       switch (selectedField.type) {
         case 'input':
-          return <InputProperty {...selectedField} onChange={onChangeOtherProperty} />;
+          return (
+            <InputProperty
+              {...selectedField}
+              onChange={(key, value) => onUpdate({ fieldType: 'input', patch: { [key]: value } })}
+            />
+          );
         case 'date':
           return (
             <DateProperty
               key={selectedField.id}
               min={selectedField.min}
               max={selectedField.max}
-              onChange={onChangeOtherProperty}
+              onChange={(key, value) => onUpdate({ fieldType: 'date', patch: { [key]: value } })}
             />
           );
         case 'select':
@@ -39,7 +47,7 @@ export default function PropertyPanel({
               key={selectedField.id}
               options={selectedField.options}
               placeholder={selectedField.placeholder}
-              onChange={onChangeOtherProperty}
+              onChange={(key, value) => onUpdate({ fieldType: 'select', patch: { [key]: value } })}
             />
           );
         default:
@@ -89,4 +97,4 @@ export default function PropertyPanel({
       )}
     </aside>
   );
-}
+});
