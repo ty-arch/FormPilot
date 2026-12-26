@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>FormPilot · 主线程时间切片</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f1f6f4;
+        color: #113d38;
+        font:
+          16px/1.55 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 830px;
+        margin: 5vh auto;
+        padding: 0 18px;
+      }
+      small {
+        letter-spacing: 0.13em;
+        font-weight: 700;
+        color: #0c7764;
+      }
+      h1 {
+        font-size: clamp(24px, 4vw, 34px);
+        margin: 8px 0;
+      }
+      p {
+        margin: 8px 0;
+        color: #45645e;
+      }
+      section {
+        margin-top: 20px;
+        background: white;
+        border-radius: 18px;
+        padding: clamp(14px, 3vw, 26px);
+        border: 1px solid #d6e6df;
+      }
+      nav {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      button {
+        font: inherit;
+        font-weight: 600;
+        flex: auto;
+        cursor: pointer;
+        background: #114a43;
+        color: white;
+        border: 0;
+        border-radius: 9px;
+        padding: 12px;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: wait;
+      }
+      button:hover:enabled {
+        background: #087868;
+        color: white;
+      }
+      #probe {
+        background: #b5f0da;
+        color: #113d38;
+        width: 100%;
+      }
+      #status {
+        display: block;
+        font-weight: 600;
+        margin-top: 22px;
+      }
+      .track {
+        margin: 10px 0 22px;
+        border-radius: 6px;
+        background: #ecf1ef;
+        overflow: hidden;
+      }
+      #bar {
+        height: 10px;
+        background: #119375;
+        transform-origin: left;
+        transform: scaleX(0);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: clamp(12px, 2vw, 16px);
+        font-variant-numeric: tabular-nums;
+      }
+      th,
+      td {
+        text-align: right;
+        padding: 12px 3px;
+        border-bottom: 1px solid #dfebe7;
+      }
+      th:first-child {
+        text-align: left;
+      }
+      thead {
+        color: #4d7169;
+      }
+      .active {
+        background: #e4faf1;
+      }
+      footer {
+        font-size: 14px;
+        color: #49635d;
+        margin-top: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <small>FORMPILOT / DAY 09</small>
+      <h1>任务跑得快，点击就响应得快吗？</h1>
+      <p>每轮执行 200 段同步计算，每段忙等约 5 ms。选一种方式，立即连续点击下方浅绿色按钮。</p>
+      <section>
+        <nav>
+          <button>Promise</button>
+          <button>setTimeout</button>
+          <button>MessageChannel</button>
+        </nav>
+        <output id="status">等待开始</output>
+        <div class="track"><div id="bar"></div></div>
+        <button id="probe">测试点击 · 0</button>
+      </section>
+      <section>
+        <table>
+          <thead>
+            <tr>
+              <th>调度方式</th>
+              <th>总耗时</th>
+              <th>计时器迟到</th>
+              <th>rAF 次数</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <footer>
+          每轮开始时安排一个 100 ms 定时器。迟到值 = 实际等待时间 − 100
+          ms。它反映调度延迟，不能代替真实点击延迟。rAF
+          统计计算期间执行的动画帧回调次数。每行保留最近一轮。
+        </footer>
+      </section>
+      <p>
+        保持标签页在前台。在 Performance → Timings 找到 Slice · 调度方式，放大对应的 Main 区间。
+      </p>
+    </main>
+    <script>
+      const buttons = [...document.querySelectorAll('nav button')];
+      const statusText = document.querySelector('#status');
+      const bar = document.querySelector('#bar');
+      const probe = document.querySelector('#probe');
+      const table = document.querySelector('tbody');
+      const total = 200;
+      let clicks = 0;
+      probe.onclick = () => {
+        probe.textContent = '测试点击 · ' + ++clicks;
+      };
+      function work() {
+        const end = performance.now() + 5;
+        while (performance.now() < end) {}
+      }
+      function run(mode, row) {
+        buttons.forEach((button) => (button.disabled = true));
+        row.classList.add('active');
+        for (const cell of [...row.cells].slice(1)) cell.textContent = '…';
+        clicks = 0;
+        probe.textContent = '测试点击 · 0';
+        statusText.textContent = mode + ' · 准备开始';
+        bar.style.transform = 'scaleX(0)';
+        let done = 0,
+          frames = 0,
+          late,
+          elapsed;
+        const channel = new MessageChannel();
+        channel.port1.onmessage = step;
+        const schedule = {
+          Promise: () => Promise.resolve().then(step),
+          setTimeout: () => setTimeout(step, 0),
+          MessageChannel: () => channel.port2.postMessage(null),
+        }[mode];
+        function finish() {
+          if (elapsed === undefined || late === undefined) return;
+          row.cells[1].textContent = elapsed.toFixed(1) + ' ms';
+          row.cells[2].textContent = late.toFixed(1) + ' ms';
+          row.cells[3].textContent = frames;
+          statusText.textContent = mode + ' · 已完成 ' + done + ' / ' + total;
+          bar.style.transform = 'scaleX(1)';
+          row.classList.remove('active');
+          buttons.forEach((button) => (button.disabled = false));
+        }
+        function frame() {
+          frames++;
+          statusText.textContent = mode + ' · ' + done + ' / ' + total;
+          bar.style.transform = 'scaleX(' + done / total + ')';
+          frameId = requestAnimationFrame(frame);
+        }
+        function step() {
+          work();
+          if (++done < total) {
+            schedule();
+            return;
+          }
+          elapsed = performance.now() - start;
+          performance.measure('Slice · ' + mode, { start, duration: elapsed });
+          cancelAnimationFrame(frameId);
+          channel.port1.close();
+          channel.port2.close();
+          finish();
+        }
+        let frameId = requestAnimationFrame(frame);
+        const start = performance.now();
+        setTimeout(() => {
+          late = Math.max(0, performance.now() - start - 100);
+          finish();
+        }, 100);
+        step();
+      }
+      for (const button of buttons) {
+        const row = table.insertRow();
+        const label = document.createElement('th');
+        label.scope = 'row';
+        label.textContent = button.textContent;
+        row.append(label);
+        for (let i = 0; i < 3; i++) row.insertCell().textContent = '—';
+        button.onclick = () => run(button.textContent, row);
+      }
+    </script>
+  </body>
+</html>

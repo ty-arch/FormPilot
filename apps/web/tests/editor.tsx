@@ -54,10 +54,57 @@ async function run() {
       window.dispatchEvent(new Event('pagehide'));
     });
   const saved = { a: '张三', b: '李四' };
+  async function testDraftFailure(failure: 'values' | 'schema' | 'retry') {
+    await act(() => root.render(null));
+    localStorage.setItem(keys[0], JSON.stringify(schema));
+    localStorage.setItem(keys[1], JSON.stringify(saved));
+    await render(failure);
+    const original = Storage.prototype.setItem;
+    const blockedKey = keys[failure === 'schema' ? 0 : 1];
+    let blocked = true;
+    let writes = 0;
+    Storage.prototype.setItem = function (key, value) {
+      if (this === localStorage && key === blockedKey) {
+        if (blocked) throw new DOMException('测试模拟写入失败', 'QuotaExceededError');
+        writes++;
+      }
+      original.call(this, key, value);
+    };
+    try {
+      await click('[aria-label="b的操作"] .field-delete');
+      await leave();
+      check(Boolean(host.querySelector('[role="alert"]')), '缺少保存失败提示');
+      const fields: FormSchema['fields'] = read(0).fields;
+      check(fields.some((field) => field.id === 'b') === (failure === 'schema'), '配置保存异常');
+      check(Object.hasOwn(read(1), 'b') === (failure !== 'schema'), '填写值保存异常');
+      if (failure === 'retry') {
+        await input('#a', '最新输入');
+        blocked = false;
+        await click('[role="alert"] button');
+        check(!host.querySelector('[role="alert"]'), '重试成功后仍提示失败');
+        check(read(1).a === '最新输入' && !Object.hasOwn(read(1), 'b'), '重试写入了旧数据');
+        for (let i = 0; i < 9; i++) await leave();
+        check(writes === 1, '无更新时重复写入');
+      } else {
+        // 保持故障直到旧实例卸载，避免卸载补写掩盖两份数据不一致。
+        await render(failure + '-restored');
+        const b = host.querySelector<HTMLInputElement>('#b');
+        if (failure === 'schema') {
+          check(b?.value === '', '恢复旧配置后 B 应为空');
+        } else {
+          check(!b && Object.hasOwn(read(1), 'b'), '未复现孤立填写值');
+          check(!Object.hasOwn(getSubmitValues(fields, read(1)), 'b'), '孤立填写值进入提交');
+        }
+      }
+    } finally {
+      Storage.prototype.setItem = original;
+    }
+  }
   try {
     localStorage.setItem(keys[1], JSON.stringify(saved));
     await render('before');
-    await act(() => find('#a').focus());
+    await click('#a');
+    check(find('.editor-field').dataset.selected === 'true', '点击后未选中字段 A');
     await input('#editor-label', '真实姓名');
     await click('.field-actions button:nth-child(2)');
     await click('.field-delete');
@@ -79,9 +126,14 @@ async function run() {
       await new Promise((resolve) => setTimeout(resolve, 600));
     });
     check(read(1).a === '456', '防抖未保存最新值');
-    await act(() => find('#a').focus());
+    // 后台标签页的原生 focus/blur 不可靠，直接模拟 React 监听的冒泡事件。
+    await act(() => {
+      find('#a').dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    });
     await input('#a', '失焦前');
-    await act(() => find('#a').blur());
+    await act(() => {
+      find('#a').dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    });
     check(read(1).a === '失焦前', '失焦未补写');
     await input('#a', '离开前');
     await leave();
@@ -111,6 +163,55 @@ async function run() {
     check(!Object.hasOwn(read(1), select.id) && select.value === '', '删除选项后值残留');
     await click('.properties > button');
     check(!host.querySelector('[data-selected=true]'), '删除当前项后仍然选中');
+    await testDraftFailure('values');
+    await testDraftFailure('schema');
+    await testDraftFailure('retry');
+    await act(() => root.render(null));
+    const broken = '{"fields":';
+    localStorage.setItem(keys[0], broken);
+    const validValues = localStorage.getItem(keys[1]);
+    await render('broken');
+    const recoveryClick = (text: string) =>
+      act(() => {
+        const button = Array.from(host.querySelectorAll('button')).find(
+          (item) => item.textContent === text,
+        );
+        if (!button) throw new Error('未找到恢复操作 ' + text);
+        button.click();
+      });
+    check(
+      !host.querySelector('#a') && Boolean(host.querySelector('.draft-recovery')),
+      '未保护损坏配置',
+    );
+    await recoveryClick('重置表单配置');
+    await recoveryClick('取消');
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+    });
+    await leave();
+    check(localStorage.getItem(keys[0]) === broken, '取消后覆盖了损坏草稿');
+    await recoveryClick('重置表单配置');
+    await recoveryClick('确认重置');
+    check(Boolean(host.querySelector('#b')), '重置后没有恢复初始配置');
+    check(localStorage.getItem(keys[1]) === validValues, '重置配置误清空填写数据');
+    await act(() => root.render(null));
+    localStorage.setItem(keys[1], '{"a":42}');
+    await render('bad-values');
+    await recoveryClick('重置填写数据');
+    localStorage.setItem(keys[1], JSON.stringify(saved));
+    await recoveryClick('确认重置');
+    check(read(1).a === '张三', '覆盖了其他页面更新的草稿');
+    await recoveryClick('重新读取');
+    check((find('#a') as HTMLInputElement).value === '张三', '没有重新读取最新草稿');
+    await act(() => root.render(null));
+    localStorage.setItem(keys[1], '[]');
+    await render('clear-values');
+    await recoveryClick('重置填写数据');
+    await recoveryClick('确认重置');
+    check(
+      (find('#a') as HTMLInputElement).value === '' && read(0).fields.length === 2,
+      '填写数据重置异常',
+    );
   } finally {
     await act(() => root.unmount());
     keys.forEach((key) => localStorage.removeItem(key));

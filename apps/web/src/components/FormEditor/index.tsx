@@ -11,13 +11,104 @@ import FormRenderer from '../FormRenderer';
 import type { MoveDirection } from '../../consts';
 import getSubmitValues from '../../utils/getSubmitValues';
 import validateForm from '../../utils/validateForm';
+import { loadDraft, schemaKey } from '../../utils/loadDraft';
+import type { EditorState } from '../../types/editor';
 
 interface FormEditorProps {
   initialSchema: FormSchema;
 }
 
 export default function FormEditor({ initialSchema }: FormEditorProps) {
-  const { state, dispatch, flush, saveFailed } = useFormEditor(initialSchema);
+  return <DraftGate key={initialSchema.id} initialSchema={initialSchema} />;
+}
+
+// 只有读取成功后才挂载写入逻辑，所有自动保存和离开补写都受同一处保护。
+function DraftGate({ initialSchema }: FormEditorProps) {
+  const [draft, setDraft] = useState(() => loadDraft(initialSchema));
+  const [notice, setNotice] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  if (draft.status === 'ready') {
+    return (
+      <Editor
+        initial={{
+          schema: draft.schema,
+          formValues: draft.formValues,
+          selectedFieldId: '',
+          errors: {},
+        }}
+      />
+    );
+  }
+  function retry() {
+    setConfirming(false);
+    setNotice('');
+    setDraft(loadDraft(initialSchema));
+  }
+  function reset() {
+    if (draft.status !== 'corrupted') return;
+    try {
+      if (localStorage.getItem(draft.key) !== draft.raw) {
+        setConfirming(false);
+        setNotice('草稿已变化。请重新读取，以免覆盖其他页面的修改。');
+        return;
+      }
+      const replacement = draft.key === schemaKey(initialSchema.id) ? initialSchema : {};
+      localStorage.setItem(draft.key, JSON.stringify(replacement));
+    } catch {
+      setNotice('重置失败，请检查浏览器存储权限和剩余空间。');
+      return;
+    }
+    retry();
+  }
+  function download() {
+    if (draft.status !== 'corrupted') return;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([draft.raw], { type: 'text/plain;charset=utf-8' }));
+    link.download = `${initialSchema.id}-${draft.label}-原文.txt`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+  return (
+    <main className="editor draft-recovery">
+      <section>
+        <strong>FormPilot · 草稿恢复</strong>
+        <h1>已暂停自动保存</h1>
+        {draft.status === 'unavailable' ? (
+          <p role="alert">无法读取本地存储，请检查浏览器权限后重试。</p>
+        ) : (
+          <>
+            <p role="alert">{draft.label}格式异常。原文仍保留在浏览器中，建议先导出备份。</p>
+            <button onClick={download}>导出原文</button>
+            {confirming ? (
+              <div>
+                <p>
+                  确定要覆盖这份{draft.label}吗？
+                  {draft.key === schemaKey(initialSchema.id)
+                    ? '将恢复初始配置，原填写数据可能无法匹配。'
+                    : '将清空填写数据，保留表单配置。'}
+                  此操作无法撤销。
+                </p>
+                <button onClick={() => setConfirming(false)}>取消</button>
+                <button className="danger" onClick={reset}>
+                  确认重置
+                </button>
+              </div>
+            ) : (
+              <button className="danger" onClick={() => setConfirming(true)}>
+                重置{draft.label}
+              </button>
+            )}
+          </>
+        )}
+        <button onClick={retry}>重新读取</button>
+        {notice && <p role="alert">{notice}</p>}
+      </section>
+    </main>
+  );
+}
+
+function Editor({ initial }: { initial: EditorState }) {
+  const { state, dispatch, flush, saveFailed } = useFormEditor(initial);
   const { schema, formValues, selectedFieldId, errors } = state;
   const [isPreview, setIsPreview] = useState(false);
 

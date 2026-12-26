@@ -2,60 +2,7 @@ import { useCallback, useLayoutEffect, useReducer, useRef, useState } from 'reac
 import type { EditorState } from '../types/editor';
 import type { FormSchema, FormValues } from '../types/form';
 import { editorReducer } from '../reducers/editorReducer';
-import { readLegacyDraft } from '../utils/readLegacyDraft';
-
-const schemaKey = (id: string) => `formpilot:schema:${id}:v2`;
-const valuesKey = (id: string) => `formpilot:values:userId:${id}:v2`;
-
-function readDraft<T>(key: string, fallback: T, valid: (value: T) => boolean): T {
-  try {
-    const raw = localStorage.getItem(key);
-    if (raw === null) return fallback;
-    const value = JSON.parse(raw);
-    if (valid(value)) return value;
-  } catch (error) {
-    console.error('读取草稿失败', key, error);
-  }
-  return fallback;
-}
-
-function initEditorState(initial: FormSchema): EditorState {
-  const legacy = readLegacyDraft(initial);
-  const schema = readDraft(
-    schemaKey(initial.id),
-    legacy.schema,
-    (draft) =>
-      draft?.id === initial.id &&
-      typeof draft.title === 'string' &&
-      Array.isArray(draft.fields) &&
-      draft.fields.every(
-        (field) =>
-          typeof field?.id === 'string' &&
-          field.id.trim() &&
-          typeof field.label === 'string' &&
-          typeof field.required === 'boolean' &&
-          (field.type === 'input' ||
-            field.type === 'date' ||
-            (field.type === 'select' &&
-              Array.isArray(field.options) &&
-              field.options.length &&
-              field.options.every(
-                (option) => typeof option?.label === 'string' && typeof option.value === 'string',
-              ))),
-      ) &&
-      new Set(draft.fields.map((field) => field.id)).size === draft.fields.length,
-  );
-  const formValues = readDraft<FormValues>(
-    valuesKey(initial.id),
-    legacy.values,
-    (values) =>
-      values !== null &&
-      typeof values === 'object' &&
-      !Array.isArray(values) &&
-      Object.values(values).every((value) => typeof value === 'string'),
-  );
-  return { schema, formValues, selectedFieldId: '', errors: {} };
-}
+import { schemaKey, valuesKey } from '../utils/loadDraft';
 
 // 每份草稿单独计时。只在提交后记录最新值，避免将被丢弃的渲染写到本地。
 function useDraftWriter(key: string, value: FormSchema | FormValues) {
@@ -97,14 +44,14 @@ function useDraftWriter(key: string, value: FormSchema | FormValues) {
   return { flush, failed };
 }
 
-export default function useFormEditor(initialSchema: FormSchema) {
-  const [state, dispatch] = useReducer(editorReducer, initialSchema, initEditorState);
+export default function useFormEditor(initial: EditorState) {
+  const [state, dispatch] = useReducer(editorReducer, initial);
   const { flush: saveSchema, failed: schemaFailed } = useDraftWriter(
-    schemaKey(initialSchema.id),
+    schemaKey(initial.schema.id),
     state.schema,
   );
   const { flush: saveValues, failed: valuesFailed } = useDraftWriter(
-    valuesKey(initialSchema.id),
+    valuesKey(initial.schema.id),
     state.formValues,
   );
   const flush = useCallback(() => {

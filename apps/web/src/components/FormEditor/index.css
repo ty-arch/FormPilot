@@ -324,3 +324,37 @@ body:has(.editor) {
     font-size: 16px;
   }
 }
+
+.editor.draft-recovery {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.draft-recovery section {
+  width: min(100%, 520px);
+  padding: clamp(20px, 5vw, 40px);
+  background: white;
+  border: 1px solid #cfe3dc;
+  border-radius: 18px;
+  box-shadow: 0 12px 40px #113f3912;
+}
+.draft-recovery h1 {
+  font-size: 25px;
+  margin: 12px 0;
+}
+.draft-recovery button {
+  background: #e4f2ed;
+  color: #113f39;
+  margin: 4px 8px 4px 0;
+}
+.draft-recovery section > button:first-of-type {
+  background: #113f39;
+  color: white;
+}
+.draft-recovery button.danger {
+  color: #a12a20;
+  background: #fff0ed;
+}
+.draft-recovery button:hover {
+  text-decoration: underline;
+}

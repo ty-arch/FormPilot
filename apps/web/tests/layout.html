@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>FormPilot · 布局实验</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f3f7f5;
+        color: #113d38;
+        font:
+          16px/1.6 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 760px;
+        margin: 6vh auto;
+        padding: 0 20px;
+      }
+      small {
+        font-weight: bold;
+        letter-spacing: 0.12em;
+        color: #087868;
+      }
+      h1 {
+        margin: 6px 0;
+        font-size: clamp(24px, 4vw, 34px);
+      }
+      section {
+        background: white;
+        border: 1px solid #d6e6df;
+        border-radius: 16px;
+        padding: 20px;
+        margin: 20px 0;
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      button {
+        flex: 1;
+        white-space: nowrap;
+        cursor: pointer;
+        font: inherit;
+        background: #10534a;
+        color: white;
+        padding: 10px;
+        border: 0;
+        border-radius: 8px;
+      }
+      button:hover {
+        background: #087868;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+      dd {
+        margin: 0;
+        text-align: right;
+      }
+      #bars {
+        height: 196px;
+        overflow: auto;
+        background: repeating-linear-gradient(90deg, #f0f6f3 0 1px, transparent 1px 25%);
+      }
+      #bars div {
+        width: 60%;
+        height: 6px;
+        margin-bottom: 4px;
+        border-radius: 4px;
+        background: #37ac91;
+      }
+      code {
+        color: #076654;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <small>FORMPILOT / DAY 09</small>
+      <h1>读写顺序如何影响布局？</h1>
+      <p>
+        每轮从相同的 500 条短条开始。A 和 B 都把宽度从 60% 改到 85%，并读取每条的新宽度。C
+        只读初始宽度。
+      </p>
+      <section>
+        <nav>
+          <button>A · 逐条写读</button>
+          <button>B · 先写后读</button>
+          <button>C · 连续只读</button>
+        </nav>
+        <dl aria-live="polite">
+          <dt>A · 逐条写读</dt>
+          <dd>待测</dd>
+          <dt>B · 先写后读</dt>
+          <dd>待测</dd>
+          <dt>C · 连续只读</dt>
+          <dd>待测</dd>
+        </dl>
+        <p>
+          在 Performance 的 Timings 中选中 <code>Lab A</code>、<code>Lab B</code> 或
+          <code>Lab C</code> 对应区间，查看 Main 中的
+          Layout。计时仅覆盖同步循环，排除了重置和后续绘制。
+        </p>
+      </section>
+      <div id="bars" aria-hidden="true"></div>
+    </main>
+    <script>
+      const bars = document.querySelector('#bars');
+      const rows = Array.from({ length: 500 }, () =>
+        bars.appendChild(document.createElement('div')),
+      );
+      function interleave() {
+        let sum = 0;
+        for (const row of rows) {
+          row.style.width = '85%';
+          sum += row.offsetWidth;
+        }
+        return sum;
+      }
+      function readAll() {
+        let sum = 0;
+        for (const row of rows) sum += row.offsetWidth;
+        return sum;
+      }
+      function batch() {
+        for (const row of rows) row.style.width = '85%';
+        return readAll();
+      }
+      const trials = [interleave, batch, readAll];
+      document.querySelectorAll('button').forEach((button, i) => {
+        button.onclick = () => {
+          for (const row of rows) row.style.width = '';
+          // 在测量前完成重置产生的布局，让每组从同一状态开始。
+          void bars.offsetHeight;
+          const start = performance.now();
+          const sum = trials[i]();
+          const duration = performance.now() - start;
+          performance.measure('Lab ' + 'ABC'[i], { start, duration });
+          document.querySelectorAll('dd')[i].textContent =
+            duration.toFixed(2) + ' ms · 宽度总和 ' + sum + ' px';
+        };
+      });
+    </script>
+  </body>
+</html>
