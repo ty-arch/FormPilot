@@ -1,4 +1,5 @@
-import type { FormSchema } from './form.js';
+import z from 'zod';
+import { FormSchema } from './form.ts';
 
 export interface SaveDraftRequest {
   schema: FormSchema;
@@ -35,3 +36,8 @@ export interface ApiError {
     | 'INTERNAL_ERROR';
   message: string;
 }
+
+export const SaveDraftRequestSchema = z.object({
+  schema: FormSchema,
+  version: z.int().nonnegative(),
+});

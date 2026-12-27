@@ -1,5 +1,23 @@
 import type { readingClubConfig } from '../schemas/readingClub';
-import type { ChangeBaseProperty, ChangeProperty, FormField, FormSchema, FormValues } from './form';
+import type {
+  ChangeBaseProperty,
+  ChangeProperty,
+  FormField,
+  FormSchema,
+  FormValues,
+  SelectOption,
+} from './form';
+
+export function checkOptionTypes(
+  option: SelectOption,
+  field: Extract<FormField, { type: 'select' }>,
+) {
+  option.label = '新名称';
+  // @ts-expect-error 选项标识只读
+  option.value = 'new-value';
+  // @ts-expect-error 从下拉框访问选项时，其标识也应只读
+  field.options[0].value = 'new-value';
+}
 
 // 仅用于 pnpm --filter @formpilot/web typecheck，不在业务代码中调用。
 export function checkSchemaTypes(
@@ -32,6 +50,12 @@ export function checkSchemaTypes(
   acceptField({ ...base, type: 'radio' });
   // @ts-expect-error 表单 ID 只读
   schema.id = 'other';
+  // @ts-expect-error 通过完整表单访问时字段 ID 仍应只读
+  schema.fields[0].id = 'other';
+  if (schema.fields[0].type === 'select') {
+    // @ts-expect-error 通过完整表单访问时选项标识仍应只读
+    schema.fields[0].options[0].value = 'other';
+  }
   // @ts-expect-error 字段 ID 只读
   field.id = 'other';
   // @ts-expect-error 当前表单填写值只支持字符串

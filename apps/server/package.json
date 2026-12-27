@@ -8,8 +8,10 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "typecheck": "tsc --noEmit"
   },
+  "dependencies": {
+    "@formpilot/shared": "workspace:*"
+  },
   "devDependencies": {
-    "@formpilot/shared": "workspace:*",
     "@types/node": "^22.0.0",
     "typescript": "5.9.3"
   }
