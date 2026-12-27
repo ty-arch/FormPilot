@@ -30,6 +30,7 @@ export interface ApiError {
     | 'PAYLOAD_TOO_LARGE'
     | 'DRAFT_NOT_FOUND'
     | 'INVALID_JSON'
+    | 'INVALID_DRAFT_ID'
     | 'INVALID_DRAFT'
     | 'DRAFT_ID_MISMATCH'
     | 'DRAFT_VERSION_CONFLICT'
@@ -41,3 +42,5 @@ export const SaveDraftRequestSchema = z.object({
   schema: FormSchema,
   version: z.int().nonnegative(),
 });
+
+export const DraftIdSchema = FormSchema.shape.id;

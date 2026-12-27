@@ -71,17 +71,79 @@ test('健康检查不匹配子路径', async (t) => {
   assert.equal((await request(t, 'GET', '/health/other')).status, 404);
 });
 
-test('读取草稿忽略查询参数', async (t) => {
-  const res = await request(t, 'GET', '/api/drafts/42?version=1');
-  assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { code: 'OK', data: { id: '42' } });
+function put(t, id, version, overrides = {}) {
+  const schema = { id, title: '员工调查', fields: [], ...overrides };
+  return request(t, 'PUT', '/api/drafts/' + id, JSON.stringify({ schema, version }));
+}
+
+async function expectError(res, status, code) {
+  assert.equal(res.status, status);
+  const error = await res.json();
+  assert.equal(error.code, code);
+  assert.equal(typeof error.message, 'string');
+  assert.ok(error.message.trim());
+}
+
+test('创建后可读取，查询参数不影响 ID，只保存 Zod 解析后的配置', async (t) => {
+  const res = await put(t, 'create', 0, { title: '  报名表  ', extra: true });
+  assert.equal(res.status, 201);
+  const saved = await res.json();
+  assert.equal(saved.code, 'OK');
+  assert.equal(saved.data.version, 1);
+  assert.deepEqual(saved.data.schema, { id: 'create', title: '报名表', fields: [] });
+  assert.equal(new Date(saved.data.updatedAt).toISOString(), saved.data.updatedAt);
+  const read = await request(t, 'GET', '/api/drafts/create?version=1');
+  assert.equal(read.status, 200);
+  assert.deepEqual(await read.json(), saved);
 });
 
-test('PUT 回显实际请求体', async (t) => {
-  const body = { title: '员工调查', version: 0 };
-  const res = await request(t, 'PUT', '/api/drafts/42', JSON.stringify(body));
+test('更新后版本递增，旧版本写入返回 409 并保留最新内容', async (t) => {
+  assert.equal((await put(t, 'update', 0)).status, 201);
+  const res = await put(t, 'update', 1, { title: '新标题' });
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { code: 'OK', data: { id: '42', body } });
+  const saved = await res.json();
+  assert.equal(saved.code, 'OK');
+  assert.equal(saved.data.version, 2);
+  assert.equal(saved.data.schema.title, '新标题');
+  await expectError(await put(t, 'update', 1), 409, 'DRAFT_VERSION_CONFLICT');
+  const read = await request(t, 'GET', '/api/drafts/update');
+  assert.deepEqual(await read.json(), saved);
+});
+
+test('读取不存在的草稿', async (t) => {
+  await expectError(await request(t, 'GET', '/api/drafts/missing'), 404, 'DRAFT_NOT_FOUND');
+});
+
+for (const method of ['GET', 'PUT']) {
+  test(`${method} 拒绝空白 ID 和不合法的 URL 编码`, async (t) => {
+    for (const id of ['%20', '%FF']) {
+      const res = await request(t, method, '/api/drafts/' + id);
+      await expectError(res, 400, 'INVALID_DRAFT_ID');
+    }
+  });
+}
+
+test('中文路径 ID 在保存和读取时使用相同的解码规则', async (t) => {
+  const id = '报名表';
+  const path = encodeURIComponent(id);
+  const saved = await put(t, path, 0, { id });
+  assert.equal(saved.status, 201);
+  const read = await request(t, 'GET', '/api/drafts/' + path);
+  assert.equal(read.status, 200);
+  assert.deepEqual(await read.json(), await saved.json());
+});
+
+test('用非零版本更新不存在的草稿', async (t) => {
+  await expectError(await put(t, 'gone', 3), 404, 'DRAFT_NOT_FOUND');
+});
+
+test('合法 JSON 但表单配置不合法，拒绝写入', async (t) => {
+  await expectError(await put(t, 'invalid', 0, { title: '  ' }), 422, 'INVALID_DRAFT');
+  await expectError(await request(t, 'GET', '/api/drafts/invalid'), 404, 'DRAFT_NOT_FOUND');
+});
+
+test('路径与表单 ID 不一致', async (t) => {
+  await expectError(await put(t, 'target', 0, { id: 'other' }), 422, 'DRAFT_ID_MISMATCH');
 });
 
 for (const [name, body, status, code] of [
