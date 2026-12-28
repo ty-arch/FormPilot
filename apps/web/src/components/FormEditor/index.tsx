@@ -32,6 +32,8 @@ function DraftGate({ initialSchema }: FormEditorProps) {
       <Editor
         initial={{
           schema: draft.schema,
+          confirmedVersion: 0,
+          dirty: false,
           formValues: draft.formValues,
           selectedFieldId: '',
           errors: {},

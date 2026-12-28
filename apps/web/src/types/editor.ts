@@ -1,3 +1,4 @@
+import type { Draft } from '@formpilot/shared';
 import type { MoveDirection } from '../consts';
 import type {
   EditableBaseField,
@@ -10,6 +11,10 @@ import type {
 
 export interface EditorState {
   schema: FormSchema;
+  /** 最近确认的服务端版本，0 表示尚未确认。 */
+  confirmedVersion: number;
+  /** 仅标记未同步的表单配置，不包括预览填写值。 */
+  dirty: boolean;
   formValues: FormValues;
   errors: FormErrors;
   /** 空字符串表示未选中字段。 */
@@ -24,7 +29,7 @@ export type FieldUpdate = {
   };
 }[FormField['type']];
 
-export type EditorAction =
+export type LocalEditAction =
   | ({ type: 'UPDATE_FIELD'; fieldId: string } & FieldUpdate)
   | { type: 'MOVE_FIELD'; fieldId: string; direction: MoveDirection }
   | { type: 'SET_ERRORS'; errors: FormErrors }
@@ -34,3 +39,8 @@ export type EditorAction =
   | { type: 'DELETE_FIELD'; fieldId: string }
   | { type: 'SELECT_FIELD'; fieldId: string }
   | { type: 'CHANGE_FIELD_VALUE'; fieldId: string; value: string };
+
+export type EditorAction =
+  | LocalEditAction
+  | { type: 'APPLY_REMOTE_DRAFT'; draft: Draft }
+  | { type: 'SAVE_SUCCESS'; submittedSchema: FormSchema; version: number };
