@@ -262,6 +262,7 @@ async function run() {
     await render('sync');
     await click('#a');
     await input('#editor-label', 'A');
+    check(read(0).schema.fields[0].label === 'a', '普通配置编辑应保留防抖');
     await wait();
     await input('#editor-label', 'AB');
     await wait();
@@ -270,6 +271,14 @@ async function run() {
     await act(async () => {
       resolveSave(response());
     });
+    // 不等待防抖、不触发失焦或 pagehide，模拟新页面立即读取。
+    const confirmed = read(0);
+    check(
+      confirmed.confirmedVersion === 6 &&
+        confirmed.dirty &&
+        confirmed.schema.fields[0].label === 'AB',
+      '确认 A 后应立即写入最新的 AB、版本 6 和待同步标记',
+    );
     await wait();
     check(
       requests.length === 2 &&
@@ -324,10 +333,16 @@ async function run() {
     await click('#a');
     await input('#editor-label', 'ABC');
     await click('.draft-status button');
-    await leave();
     check(
       read(0).confirmedVersion === 7 && read(0).dirty && read(0).schema.fields[0].label === 'ABC',
       '核对提交快照后丢失后续编辑',
+    );
+    await wait();
+    await click('.draft-status button');
+    const synced = read(0);
+    check(
+      synced.confirmedVersion === 8 && !synced.dirty && synced.schema.fields[0].label === 'ABC',
+      '同步完成后应立即持久化版本并清除待同步标记',
     );
   } finally {
     window.fetch = originalFetch;

@@ -6,9 +6,10 @@ import { editorReducer } from '../reducers/editorReducer';
 import { schemaKey, valuesKey } from '../utils/loadDraft';
 
 // 每份草稿单独计时。只在提交后记录最新值，避免将被丢弃的渲染写到本地。
-function useDraftWriter(key: string, value: LocalDraft | FormValues) {
+function useDraftWriter(key: string, value: LocalDraft | FormValues, confirmedVersion?: number) {
   const pending = useRef<{ key: string; value: typeof value } | null>(null);
   const previous = useRef<typeof value | null>(null);
+  const previousVersion = useRef(confirmedVersion);
   const [failed, setFailed] = useState(false);
   const flush = useCallback(() => {
     const draft = pending.current;
@@ -39,9 +40,15 @@ function useDraftWriter(key: string, value: LocalDraft | FormValues) {
     } else if (previous.current === value) return;
     previous.current = value;
     pending.current = { key, value };
+    // 版本确认时立即写本次提交的完整本地草稿，保留请求期间的编辑。
+    if (previousVersion.current !== confirmedVersion) {
+      previousVersion.current = confirmedVersion;
+      flush();
+      return;
+    }
     const timer = window.setTimeout(flush, 500);
     return () => window.clearTimeout(timer);
-  }, [key, value, flush]);
+  }, [key, value, confirmedVersion, flush]);
   return { flush, failed };
 }
 
@@ -55,6 +62,7 @@ export default function useFormEditor(initial: EditorState) {
   const { flush: saveSchema, failed: schemaFailed } = useDraftWriter(
     schemaKey(initial.schema.id),
     localDraft,
+    confirmedVersion,
   );
   const { flush: saveValues, failed: valuesFailed } = useDraftWriter(
     valuesKey(initial.schema.id),
