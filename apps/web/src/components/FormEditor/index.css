@@ -358,3 +358,30 @@ body:has(.editor) {
 .draft-recovery button:hover {
   text-decoration: underline;
 }
+.draft-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 7px 4%;
+  color: #28584e;
+  background: #e1f3ec;
+  font-size: 14px;
+}
+.draft-status[data-warning='true'] {
+  color: #753e09;
+  background: #fff1d9;
+}
+.draft-status button {
+  padding: 4px 10px;
+  color: inherit;
+  font-weight: 600;
+  background: #ffffffcf;
+  border: 1px solid #163f382b;
+}
+.draft-status button:hover {
+  background: white;
+}
+.draft-status [role='alert'] {
+  color: #9a3229;
+}

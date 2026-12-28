@@ -6,6 +6,7 @@ import PropertyPanel from './PropertyPanel';
 import './index.css';
 import type { FormField, FormSchema } from '../../types/form';
 import type { FieldUpdate } from '../../types/editor';
+import DraftStatus from './DraftStatus';
 import useFormEditor from '../../hooks/useFormEditor';
 import FormRenderer from '../FormRenderer';
 import type { MoveDirection } from '../../consts';
@@ -32,8 +33,8 @@ function DraftGate({ initialSchema }: FormEditorProps) {
       <Editor
         initial={{
           schema: draft.schema,
-          confirmedVersion: 0,
-          dirty: false,
+          confirmedVersion: draft.confirmedVersion,
+          dirty: draft.dirty,
           formValues: draft.formValues,
           selectedFieldId: '',
           errors: {},
@@ -46,7 +47,7 @@ function DraftGate({ initialSchema }: FormEditorProps) {
     setNotice('');
     setDraft(loadDraft(initialSchema));
   }
-  function reset() {
+  function reset(restoreOld = false) {
     if (draft.status !== 'corrupted') return;
     try {
       if (localStorage.getItem(draft.key) !== draft.raw) {
@@ -54,8 +55,29 @@ function DraftGate({ initialSchema }: FormEditorProps) {
         setNotice('草稿已变化。请重新读取，以免覆盖其他页面的修改。');
         return;
       }
-      const replacement = draft.key === schemaKey(initialSchema.id) ? initialSchema : {};
-      localStorage.setItem(draft.key, JSON.stringify(replacement));
+      if (restoreOld) {
+        const old = loadDraft(initialSchema, true);
+        if (old.status !== 'ready' || !old.dirty) {
+          setNotice('没有可用的旧版草稿，损坏的原文仍然保留。');
+          return;
+        }
+        localStorage.setItem(
+          draft.key,
+          JSON.stringify({ schema: old.schema, confirmedVersion: 0, dirty: true }),
+        );
+      } else if (draft.label === '填写数据') {
+        localStorage.setItem(draft.key, '{}');
+      } else {
+        const key = schemaKey(initialSchema.id);
+        if (draft.key !== key && localStorage.getItem(key) !== null) {
+          setNotice('已有新配置，请重新读取。');
+          return;
+        }
+        localStorage.setItem(
+          key,
+          JSON.stringify({ schema: initialSchema, confirmedVersion: 0, dirty: false }),
+        );
+      }
     } catch {
       setNotice('重置失败，请检查浏览器存储权限和剩余空间。');
       return;
@@ -85,13 +107,16 @@ function DraftGate({ initialSchema }: FormEditorProps) {
               <div>
                 <p>
                   确定要覆盖这份{draft.label}吗？
-                  {draft.key === schemaKey(initialSchema.id)
+                  {draft.label !== '填写数据'
                     ? '将恢复初始配置，原填写数据可能无法匹配。'
                     : '将清空填写数据，保留表单配置。'}
                   此操作无法撤销。
                 </p>
+                {draft.key === schemaKey(initialSchema.id) && (
+                  <button onClick={() => reset(true)}>用旧版草稿恢复配置</button>
+                )}
                 <button onClick={() => setConfirming(false)}>取消</button>
-                <button className="danger" onClick={reset}>
+                <button className="danger" onClick={() => reset()}>
                   确认重置
                 </button>
               </div>
@@ -174,16 +199,12 @@ function Editor({ initial }: { initial: EditorState }) {
   );
   return (
     <div className="editor" onBlur={flush}>
-      {saveFailed && (
-        <div role="alert">
-          草稿未保存，请勿刷新。<button onClick={flush}>重试</button>
-        </div>
-      )}
       <EditorHeader
         title={schema.title}
         isPreview={isPreview}
         onChangePreview={handleChangePreview}
       />
+      <DraftStatus state={state} dispatch={dispatch} saveFailed={saveFailed} flush={flush} />
       <main className={isPreview ? 'editor-preview' : 'editor-grid'}>
         {!isPreview && <ComponentPanel onAddFormField={handleAddFormField} />}
         {isPreview ? (

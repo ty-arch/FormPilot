@@ -36,7 +36,7 @@ function applyPatch(field: FormField, update: FieldUpdate): FormField {
 // 调用方已确认采用远程配置。保留仍适用的本地填写值，清除旧规则产生的错误。
 function applyRemoteDraft(state: EditorState, draft: Draft): EditorState {
   const { schema, version } = draft;
-  if (schema.id !== state.schema.id || version < state.confirmedVersion) return state;
+  if (schema.id !== state.schema.id) return state;
 
   const previousTypes = new Map(state.schema.fields.map((field) => [field.id, field.type]));
   const fields = new Map(schema.fields.map((field) => [field.id, field]));
@@ -62,7 +62,11 @@ function applyRemoteDraft(state: EditorState, draft: Draft): EditorState {
 
 export function editorReducer(state: EditorState, action: EditorAction): EditorState {
   switch (action.type) {
+    case 'CONFIRM_LOCAL_DRAFT':
+      // 用户明确选定本地内容后，仍需按刚读取的远程版本做条件写入。
+      return { ...state, confirmedVersion: action.version, dirty: true };
     case 'APPLY_REMOTE_DRAFT':
+      if (!action.confirmed && action.draft.version < state.confirmedVersion) return state;
       return applyRemoteDraft(state, action.draft);
     case 'SAVE_SUCCESS':
       if (

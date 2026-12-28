@@ -42,5 +42,6 @@ export type LocalEditAction =
 
 export type EditorAction =
   | LocalEditAction
-  | { type: 'APPLY_REMOTE_DRAFT'; draft: Draft }
+  | { type: 'CONFIRM_LOCAL_DRAFT'; version: number }
+  | { type: 'APPLY_REMOTE_DRAFT'; draft: Draft; confirmed?: boolean }
   | { type: 'SAVE_SUCCESS'; submittedSchema: FormSchema; version: number };

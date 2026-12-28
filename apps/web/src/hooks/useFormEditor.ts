@@ -1,11 +1,12 @@
-import { useCallback, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { EditorState } from '../types/editor';
-import type { FormSchema, FormValues } from '../types/form';
+import type { LocalDraft } from '../utils/loadDraft';
+import type { FormValues } from '../types/form';
 import { editorReducer } from '../reducers/editorReducer';
 import { schemaKey, valuesKey } from '../utils/loadDraft';
 
 // 每份草稿单独计时。只在提交后记录最新值，避免将被丢弃的渲染写到本地。
-function useDraftWriter(key: string, value: FormSchema | FormValues) {
+function useDraftWriter(key: string, value: LocalDraft | FormValues) {
   const pending = useRef<{ key: string; value: typeof value } | null>(null);
   const previous = useRef<typeof value | null>(null);
   const [failed, setFailed] = useState(false);
@@ -27,7 +28,7 @@ function useDraftWriter(key: string, value: FormSchema | FormValues) {
   }, []);
 
   useLayoutEffect(() => {
-    // 首次只补缺失的 v2 缓存，避免把已有草稿用初始化回退值覆盖。
+    // 首次只补缺失的缓存，避免把已有草稿用初始化回退值覆盖。
     if (previous.current === null) {
       previous.current = value;
       try {
@@ -46,9 +47,14 @@ function useDraftWriter(key: string, value: FormSchema | FormValues) {
 
 export default function useFormEditor(initial: EditorState) {
   const [state, dispatch] = useReducer(editorReducer, initial);
+  const { schema, dirty, confirmedVersion } = state;
+  const localDraft = useMemo(
+    () => ({ schema, dirty, confirmedVersion }),
+    [schema, dirty, confirmedVersion],
+  );
   const { flush: saveSchema, failed: schemaFailed } = useDraftWriter(
     schemaKey(initial.schema.id),
-    state.schema,
+    localDraft,
   );
   const { flush: saveValues, failed: valuesFailed } = useDraftWriter(
     valuesKey(initial.schema.id),

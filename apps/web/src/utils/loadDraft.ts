@@ -1,7 +1,7 @@
 import type { FormSchema, FormValues } from '../types/form';
 import { readLegacyDraft } from './readLegacyDraft';
 
-export const schemaKey = (id: string) => `formpilot:schema:${id}:v2`;
+export const schemaKey = (id: string) => `formpilot:schema:${id}:v3`;
 export const valuesKey = (id: string) => `formpilot:values:userId:${id}:v2`;
 
 type DraftResult<T> =
@@ -64,19 +64,34 @@ function validField(field: unknown) {
   );
 }
 
-export function loadDraft(initial: FormSchema) {
-  const schema = readDraft(
-    schemaKey(initial.id),
-    '表单配置',
-    (draft): draft is FormSchema =>
-      isRecord(draft) &&
-      draft.id === initial.id &&
-      typeof draft.title === 'string' &&
-      (draft.description === undefined || typeof draft.description === 'string') &&
-      Array.isArray(draft.fields) &&
-      draft.fields.every(validField) &&
-      new Set(draft.fields.map((field) => field.id)).size === draft.fields.length,
-  );
+export interface LocalDraft {
+  schema: FormSchema;
+  confirmedVersion: number;
+  dirty: boolean;
+}
+
+export function loadDraft(initial: FormSchema, restoreV2 = false) {
+  const validSchema = (draft: unknown): draft is FormSchema =>
+    isRecord(draft) &&
+    draft.id === initial.id &&
+    typeof draft.title === 'string' &&
+    (draft.description === undefined || typeof draft.description === 'string') &&
+    Array.isArray(draft.fields) &&
+    draft.fields.every(validField) &&
+    new Set(draft.fields.map((field) => field.id)).size === draft.fields.length;
+  const schema = restoreV2
+    ? { status: 'empty' as const }
+    : readDraft(
+        schemaKey(initial.id),
+        '表单配置',
+        (value): value is LocalDraft =>
+          isRecord(value) &&
+          validSchema(value.schema) &&
+          typeof value.confirmedVersion === 'number' &&
+          Number.isSafeInteger(value.confirmedVersion) &&
+          value.confirmedVersion >= 0 &&
+          typeof value.dirty === 'boolean',
+      );
   if (schema.status === 'unavailable' || schema.status === 'corrupted') return schema;
 
   const values = readDraft(
@@ -87,10 +102,25 @@ export function loadDraft(initial: FormSchema) {
   );
   if (values.status === 'unavailable' || values.status === 'corrupted') return values;
 
+  if (schema.status === 'success') {
+    return {
+      status: 'ready' as const,
+      schema: schema.data.schema,
+      confirmedVersion: schema.data.confirmedVersion,
+      dirty: schema.data.dirty,
+      formValues: values.status === 'success' ? values.data : {},
+    };
+  }
+
+  // 只有 v3 缺失时才迁移，保留原文件。v1/v2 没有服务端版本，不能自动覆盖。
+  const old = readDraft(`formpilot:schema:${initial.id}:v2`, '旧版表单配置', validSchema);
+  if (old.status === 'corrupted' || old.status === 'unavailable') return old;
   const legacy = readLegacyDraft(initial);
   return {
     status: 'ready' as const,
-    schema: schema.status === 'success' ? schema.data : legacy.schema,
+    schema: old.status === 'success' ? old.data : legacy.schema,
+    confirmedVersion: 0,
+    dirty: old.status === 'success' || legacy.migrated === true,
     formValues: values.status === 'success' ? values.data : legacy.values,
   };
 }
