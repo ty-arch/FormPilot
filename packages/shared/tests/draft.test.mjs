@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FormFieldSchema, FormSchema, SaveDraftRequestSchema } from '@formpilot/shared';
+import {
+  ApiErrorSchema,
+  createApiResponseSchema,
+  DraftResponseSchema,
+  DraftSchema,
+  FormFieldSchema,
+  FormSchema,
+  SaveDraftRequestSchema,
+} from '@formpilot/shared';
 
 const input = { type: 'input', id: 'name', label: '姓名', required: true };
 const date = { type: 'date', id: 'day', label: '日期', required: false };
@@ -94,3 +102,40 @@ for (const version of [-1, 0.5, '1', undefined, Number.MAX_SAFE_INTEGER + 1]) {
     assert.deepEqual(errorPaths(SaveDraftRequestSchema, { schema: form, version }), [['version']]);
   });
 }
+
+const draft = { schema: form, version: 1, updatedAt: '2026-12-26T08:00:00.000Z' };
+
+test('保存和读取成功时保留完整草稿及服务端时间戳', () => {
+  const response = { code: 'OK', data: draft };
+  assert.deepEqual(DraftResponseSchema.parse(response), response);
+});
+
+for (const version of [0, -1, 1.5, '1', Number.MAX_SAFE_INTEGER + 1]) {
+  test(`响应拒绝非法版本 ${JSON.stringify(version)}`, () => {
+    assert.deepEqual(errorPaths(DraftSchema, { ...draft, version }), [['version']]);
+  });
+}
+
+for (const updatedAt of [undefined, '2026-12-26', '2026-12-26T08:00:00', '2026-02-30T08:00:00Z']) {
+  test(`响应拒绝无效 UTC 时间 ${updatedAt}`, () => {
+    assert.deepEqual(errorPaths(DraftSchema, { ...draft, updatedAt }), [['updatedAt']]);
+  });
+}
+
+test('通用响应校验成功码，并按传入的 Schema 解析 data', () => {
+  const response = createApiResponseSchema(FormSchema);
+  assert.deepEqual(response.parse({ code: 'OK', data: form }).data, form);
+  assert.deepEqual(errorPaths(response, { code: 'ERROR', data: form }), [['code']]);
+  assert.deepEqual(errorPaths(response, { code: 'OK', data: { ...form, title: '' } }), [
+    ['data', 'title'],
+  ]);
+});
+
+test('识别版本冲突，拒绝未知错误码和缺失的错误消息', () => {
+  const conflict = { code: 'DRAFT_VERSION_CONFLICT', message: '版本冲突' };
+  assert.deepEqual(ApiErrorSchema.parse(conflict), conflict);
+  assert.deepEqual(errorPaths(ApiErrorSchema, { ...conflict, code: 'DATABASE_UNAVAILABLE' }), [
+    ['code'],
+  ]);
+  assert.deepEqual(errorPaths(ApiErrorSchema, { code: conflict.code }), [['message']]);
+});
