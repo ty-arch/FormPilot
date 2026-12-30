@@ -1,4 +1,5 @@
 import { createServer, type ServerResponse } from 'node:http';
+import { parseEnv } from './config/env.ts';
 import { handleRequest } from './handleRequest.ts';
 import { sendJson } from './sendJson.ts';
 
@@ -22,6 +23,7 @@ export const server = createServer((req, res) => {
 });
 
 if (import.meta.main) {
+  parseEnv(process.env);
   server.listen(3000, '127.0.0.1', () => {
     console.log('FormPilot API http://127.0.0.1:3000/health');
   });
