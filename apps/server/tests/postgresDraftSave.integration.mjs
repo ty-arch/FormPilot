@@ -1,9 +1,9 @@
-// 在 apps/server 运行 node --env-file=.env --experimental-strip-types --test tests/postgresDraftSave.integration.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Pool } from 'pg';
 import { parseEnv } from '../src/config/env.ts';
 import { PostgresDraftRepository } from '../src/drafts/postgresDraftRepository.ts';
+import { testDraftRepository } from './draftRepository.contract.mjs';
+import { Pool } from 'pg';
 
 async function setup(t) {
   const env = parseEnv(process.env);
@@ -23,6 +23,8 @@ async function setup(t) {
   return { repo: new PostgresDraftRepository(pool), pool };
 }
 
+testDraftRepository(async (t) => (await setup(t)).repo);
+
 const schema = { id: 'lab', title: '原始标题', fields: [] };
 
 test('重复创建返回版本冲突，保留第一份草稿', async (t) => {
@@ -41,7 +43,10 @@ test('更新递增版本并刷新时间，旧版本不能覆盖新内容', async
   const { repo, pool } = await setup(t);
   const first = await repo.saveIfVersionMatches(schema, 0);
   await pool.query("UPDATE pg_temp.drafts SET updated_at = TIMESTAMPTZ '2000-01-01 00:00:00+00'");
-  const saved = await repo.saveIfVersionMatches({ ...schema, title: '新标题' }, first.draft.version);
+  const saved = await repo.saveIfVersionMatches(
+    { ...schema, title: '新标题' },
+    first.draft.version,
+  );
   assert.equal(saved.draft.version, 2);
   assert.notEqual(saved.draft.updatedAt, '2000-01-01T00:00:00.000Z');
   assert.equal(saved.draft.schema.title, '新标题');

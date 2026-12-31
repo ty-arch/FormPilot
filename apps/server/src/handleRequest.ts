@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { matchDraftRoute } from './drafts/matchDraftRoute.ts';
 import { handleGetDraft, handleSaveDraft } from './drafts/draftController.ts';
+import type { DraftService } from './drafts/draftService.ts';
+import { matchDraftRoute } from './drafts/matchDraftRoute.ts';
 import { sendJson } from './sendJson.ts';
 
 function methodNotAllowed(res: ServerResponse, allow: string) {
@@ -11,7 +12,11 @@ function methodNotAllowed(res: ServerResponse, allow: string) {
   );
 }
 
-export async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
+export async function handleRequest(
+  service: DraftService,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
   const method = req.method ?? '';
   const url = new URL(req.url ?? '/', 'http://localhost');
 
@@ -23,9 +28,9 @@ export async function handleRequest(req: IncomingMessage, res: ServerResponse): 
   const route = matchDraftRoute(method, url);
   switch (route.kind) {
     case 'get':
-      return handleGetDraft(req, res, route.id);
+      return handleGetDraft(service, res, route.id);
     case 'save':
-      return handleSaveDraft(req, res, route.id);
+      return handleSaveDraft(service, req, res, route.id);
     case 'methodNotAllowed':
       return methodNotAllowed(res, route.allow);
     case 'notFound':

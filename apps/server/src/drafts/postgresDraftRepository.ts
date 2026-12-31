@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 
 import { DraftSchema, type Draft, type FormSchema } from '@formpilot/shared';
-import type { SaveDraftResult } from './draftRepository.ts';
+import type { DraftRepository, SaveDraftResult } from './draftRepository.ts';
 
 interface DraftRow {
   id: string;
@@ -10,6 +10,8 @@ interface DraftRow {
   version: number;
   updated_at: Date;
 }
+
+type Queryable = Pick<Pool, 'query'>;
 
 export class InvalidStoredDraftError extends Error {
   constructor(paths: string[]) {
@@ -55,10 +57,10 @@ function toDraft(row: DraftRow): Draft {
   return result.data;
 }
 
-export class PostgresDraftRepository {
-  private readonly pool: Pool;
+export class PostgresDraftRepository implements DraftRepository {
+  private readonly pool: Queryable;
 
-  constructor(pool: Pool) {
+  constructor(pool: Queryable) {
     this.pool = pool;
   }
 

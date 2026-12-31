@@ -1,18 +1,24 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { createServer, IncomingMessage, ServerResponse } from 'node:http';
+import { IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
 import { test } from 'node:test';
+import { createDraftService } from '../src/drafts/draftService.ts';
+import { MemoryDraftRepository } from '../src/drafts/memoryDraftRepository.ts';
 import { handleRequest } from '../src/handleRequest.ts';
-import { handleRequestError, server as app } from '../src/index.ts';
+import { handleRequestError, createAppServer } from '../src/index.ts';
 
+// 每个用例独享一个服务，同一用例的多次请求共享仓库。
+const servers = new WeakMap();
 async function request(t, method, path, body) {
-  const server = createServer((req, res) => {
-    handleRequest(req, res).catch((error) => res.destroy(error));
-  });
-  server.listen(0, '127.0.0.1');
-  t.after(() => server.close());
-  await once(server, 'listening');
+  let server = servers.get(t);
+  if (!server) {
+    server = createAppServer(new MemoryDraftRepository());
+    servers.set(t, server);
+    server.listen(0, '127.0.0.1');
+    t.after(() => server.close());
+    await once(server, 'listening');
+  }
   return fetch(`http://127.0.0.1:${server.address().port}${path}`, {
     method,
     body,
@@ -33,12 +39,12 @@ test('POST /health 仅允许 GET', async (t) => {
 
 test('PUT 读取失败时异常传递到入口，返回 500 并隐藏异常详情', async (t) => {
   const log = t.mock.method(console, 'error', () => {});
-  const server = createServer((req, res) => {
+  const server = createAppServer(new MemoryDraftRepository());
+  server.prependListener('request', (req) => {
     req[Symbol.asyncIterator] = async function* () {
       yield Buffer.from('{');
       throw new Error('模拟内部异常');
     };
-    app.emit('request', req, res);
   });
   server.listen(0, '127.0.0.1');
   t.after(() => server.close());
@@ -177,6 +183,6 @@ test('等待 PUT 处理完成后 handleRequest 才返回', async (t) => {
   const res = new ServerResponse(req);
   req.push(Buffer.from('{}'));
   req.push(null);
-  await handleRequest(req, res);
+  await handleRequest(createDraftService(new MemoryDraftRepository()), req, res);
   assert.equal(res.writableEnded, true, 'handleRequest 提前返回，请检查 Controller 的 Promise');
 });

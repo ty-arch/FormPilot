@@ -1,8 +1,24 @@
-# 表单设计草稿接口（内存版）
+# 表单设计草稿接口（PostgreSQL）
 
-重启服务后内存中的草稿会清空。路径中的 ID 使用 `encodeURIComponent` 编码。
+草稿保存到 PostgreSQL，重启 API 服务后仍可读取。旧内存数据不会自动迁移。路径中的 ID 使用 `encodeURIComponent` 编码。
 
 每个表单 ID 对应一份设计草稿。预览填写值仅保存在本地。请求和响应均使用 JSON。
+
+## 本地启动
+
+参照 `apps/server/.env.example` 配置 `apps/server/.env`，在项目根目录执行以下命令。
+
+```sh
+pnpm --filter @formpilot/server db:migrate
+pnpm --filter @formpilot/server dev
+```
+
+启动时会检查数据库连接和草稿表，检查通过后才监听 `127.0.0.1:3000`。启动后可访问 `GET /health` 检查 HTTP 服务是否响应。
+
+## 测试
+
+- `pnpm --filter @formpilot/server test` 使用内存仓库或模拟查询，无需连接数据库。
+- `pnpm --filter @formpilot/server test:integration` 需要已迁移的 PostgreSQL 测试库和创建 schema 的权限。仓库测试用临时表，HTTP 测试用独立 schema 跨连接验证持久化和并发更新，结束后清理。
 
 ## 保存
 

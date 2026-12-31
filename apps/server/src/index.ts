@@ -1,5 +1,10 @@
+import { once } from 'node:events';
 import { createServer, type ServerResponse } from 'node:http';
 import { parseEnv } from './config/env.ts';
+import { createPool } from './db/pool.ts';
+import type { DraftRepository } from './drafts/draftRepository.ts';
+import { createDraftService } from './drafts/draftService.ts';
+import { PostgresDraftRepository } from './drafts/postgresDraftRepository.ts';
 import { handleRequest } from './handleRequest.ts';
 import { sendJson } from './sendJson.ts';
 
@@ -15,16 +20,31 @@ export function handleRequestError(res: ServerResponse): void {
   sendJson(res, { code: 'INTERNAL_ERROR', message: '服务器内部错误' }, { status: 500 });
 }
 
-export const server = createServer((req, res) => {
-  handleRequest(req, res).catch((error) => {
-    console.error(req.method, req.url?.split('?')[0], error);
-    handleRequestError(res);
+export function createAppServer(repository: DraftRepository) {
+  const service = createDraftService(repository);
+  return createServer((req, res) => {
+    handleRequest(service, req, res).catch((error) => {
+      console.error(req.method, req.url?.split('?')[0], error);
+      handleRequestError(res);
+    });
   });
-});
+}
 
 if (import.meta.main) {
-  parseEnv(process.env);
-  server.listen(3000, '127.0.0.1', () => {
+  const pool = createPool(parseEnv(process.env));
+  try {
+    // 在对外提供服务前确认数据库可用且已迁移。
+    await pool.query('SELECT id, title, config, version, updated_at FROM drafts LIMIT 0');
+    const server = createAppServer(new PostgresDraftRepository(pool));
+    server.listen(3000, '127.0.0.1');
+    await once(server, 'listening');
     console.log('FormPilot API http://127.0.0.1:3000/health');
-  });
+
+    const shutdown = () => server.close();
+    process.once('SIGINT', shutdown);
+    process.once('SIGTERM', shutdown);
+    await once(server, 'close');
+  } finally {
+    await pool.end();
+  }
 }

@@ -8,7 +8,7 @@ import {
 } from '@formpilot/shared';
 import { sendJson } from '../sendJson.ts';
 import { readJsonBody, type JsonBodyResult } from '../readJsonBody.ts';
-import { getDraft, saveDraft, type SaveDraftServiceResult } from './draftService.ts';
+import type { DraftService, SaveDraftServiceResult } from './draftService.ts';
 
 type DraftErrorCode =
   | Extract<SaveDraftServiceResult, { status: 'fail' }>['code']
@@ -43,20 +43,21 @@ function parseDraftId(rawId: string): string | undefined {
 }
 
 export async function handleGetDraft(
-  _req: IncomingMessage,
+  service: DraftService,
   res: ServerResponse,
   rawId: string,
 ): Promise<void> {
   const id = parseDraftId(rawId);
   if (!id) return sendDraftError(res, 'INVALID_DRAFT_ID');
 
-  const draft = await getDraft(id);
+  const draft = await service.getDraft(id);
   if (!draft) return sendDraftError(res, 'DRAFT_NOT_FOUND');
 
   sendJson(res, { code: 'OK', data: draft } satisfies GetDraftResponse);
 }
 
 export async function handleSaveDraft(
+  service: DraftService,
   req: IncomingMessage,
   res: ServerResponse,
   rawId: string,
@@ -70,7 +71,7 @@ export async function handleSaveDraft(
   const input = SaveDraftRequestSchema.safeParse(body.data);
   if (!input.success) return sendDraftError(res, 'INVALID_DRAFT');
 
-  const result = await saveDraft(id, input.data);
+  const result = await service.saveDraft(id, input.data);
   if (result.status === 'fail') return sendDraftError(res, result.code);
 
   const status = result.type === 'CREATE' ? 201 : 200;
