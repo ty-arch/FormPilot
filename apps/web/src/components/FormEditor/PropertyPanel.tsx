@@ -1,3 +1,4 @@
+import NumberProperty from './NumberProperty';
 import { memo } from 'react';
 import type { FieldUpdate } from '../../types/editor';
 import type { ChangeBaseProperty, FormField } from '../../types/form';
@@ -25,11 +26,22 @@ export default memo(function PropertyPanel({
   const renderOtherProperty = () => {
     if (selectedField) {
       switch (selectedField.type) {
+        case 'number':
+          return (
+            <NumberProperty
+              key={selectedField.id}
+              field={selectedField}
+              onChange={(patch) => onUpdate({ fieldType: 'number', patch })}
+            />
+          );
+        case 'textarea':
         case 'input':
           return (
             <InputProperty
               {...selectedField}
-              onChange={(key, value) => onUpdate({ fieldType: 'input', patch: { [key]: value } })}
+              onChange={(key, value) =>
+                onUpdate({ fieldType: selectedField.type, patch: { [key]: value } })
+              }
             />
           );
         case 'date':
@@ -41,13 +53,18 @@ export default memo(function PropertyPanel({
               onChange={(key, value) => onUpdate({ fieldType: 'date', patch: { [key]: value } })}
             />
           );
+        case 'radio':
+        case 'checkbox':
         case 'select':
           return (
             <SelectProperty
               key={selectedField.id}
+              dropdown={selectedField.type === 'select'}
               options={selectedField.options}
               placeholder={selectedField.placeholder}
-              onChange={(key, value) => onUpdate({ fieldType: 'select', patch: { [key]: value } })}
+              onChange={(key, value) =>
+                onUpdate({ fieldType: selectedField.type, patch: { [key]: value } })
+              }
             />
           );
         default:

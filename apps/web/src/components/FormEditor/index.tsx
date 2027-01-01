@@ -137,6 +137,7 @@ function DraftGate({ initialSchema }: FormEditorProps) {
 function Editor({ initial }: { initial: EditorState }) {
   const { state, dispatch, flush, saveFailed } = useFormEditor(initial);
   const { schema, formValues, selectedFieldId, errors } = state;
+  const [passed, setPassed] = useState(false);
   const [isPreview, setIsPreview] = useState(false);
 
   const selectedField = useMemo(() => {
@@ -146,6 +147,7 @@ function Editor({ initial }: { initial: EditorState }) {
   const handleChangePreview = () => {
     flush();
     dispatch({ type: 'CLEAR_ERRORS' });
+    setPassed(false);
     setIsPreview(!isPreview);
   };
 
@@ -153,11 +155,12 @@ function Editor({ initial }: { initial: EditorState }) {
     const submitValues = getSubmitValues(schema.fields, formValues);
     const result = validateForm(schema.fields, submitValues);
     dispatch({ type: 'SET_ERRORS', errors: result });
-    if (!Object.keys(result).length) console.log(submitValues);
+    setPassed(!Object.keys(result).length);
   };
 
   const handleFormChange = useCallback(
     (fieldId: string, value: string) => {
+      setPassed(false);
       dispatch({ type: 'CHANGE_FIELD_VALUE', fieldId, value });
     },
     [dispatch],
@@ -205,6 +208,11 @@ function Editor({ initial }: { initial: EditorState }) {
         onChangePreview={handleChangePreview}
       />
       <DraftStatus state={state} dispatch={dispatch} saveFailed={saveFailed} flush={flush} />
+      {passed && (
+        <p role="status" style={{ textAlign: 'center' }}>
+          预览校验通过，未提交数据。
+        </p>
+      )}
       <main className={isPreview ? 'editor-preview' : 'editor-grid'}>
         {!isPreview && <ComponentPanel onAddFormField={handleAddFormField} />}
         {isPreview ? (
@@ -214,7 +222,10 @@ function Editor({ initial }: { initial: EditorState }) {
             schema={schema}
             formValues={formValues}
             onFormChange={handleFormChange}
-            onReset={() => dispatch({ type: 'RESET_FORM' })}
+            onReset={() => {
+              setPassed(false);
+              dispatch({ type: 'RESET_FORM' });
+            }}
           />
         ) : (
           <EditorCanvas

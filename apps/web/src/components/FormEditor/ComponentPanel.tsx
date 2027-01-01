@@ -1,20 +1,7 @@
 import type { FormField } from '../../types/form';
-import createField from '../../utils/createField';
+import createField, { fieldRegistry } from '../../utils/createField';
 
-const compList: Array<{ type: FormField['type']; label: string }> = [
-  {
-    type: 'input',
-    label: '输入框',
-  },
-  {
-    type: 'select',
-    label: '选择器',
-  },
-  {
-    type: 'date',
-    label: '日期选择器',
-  },
-];
+const compList = Object.values(fieldRegistry);
 
 interface ComponentPanelProps {
   onAddFormField: (field: FormField) => void;
@@ -32,7 +19,7 @@ export default function ComponentPanel({ onAddFormField }: ComponentPanelProps) 
             onAddFormField(createField(type));
           }}
         >
-          <span aria-hidden="true">{{ input: 'T', select: '⌄', date: '日' }[type]}</span>
+          <span aria-hidden="true">{fieldRegistry[type].icon}</span>
           {label}
         </button>
       ))}

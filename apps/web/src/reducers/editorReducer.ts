@@ -1,3 +1,4 @@
+import { readChoices, writeChoices } from '@formpilot/shared';
 import type { Draft } from '@formpilot/shared';
 import type { EditorAction, EditorState, FieldUpdate, LocalEditAction } from '../types/editor';
 import type { FormField } from '../types/form';
@@ -19,12 +20,21 @@ function applyPatch(field: FormField, update: FieldUpdate): FormField {
     return field;
   }
   switch (update.fieldType) {
+    case 'textarea':
+      return field.type === 'textarea' ? { ...field, ...update.patch } : field;
+    case 'number':
+      return field.type === 'number' ? { ...field, ...update.patch } : field;
     case 'input':
       return field.type === 'input' ? { ...field, ...update.patch } : field;
     case 'date':
       return field.type === 'date' ? { ...field, ...update.patch } : field;
+    case 'radio':
+    case 'checkbox':
     case 'select':
-      if (field.type !== 'select' || ('options' in update.patch && !update.patch.options?.length)) {
+      if (
+        field.type !== update.fieldType ||
+        ('options' in update.patch && !update.patch.options?.length)
+      ) {
         return field;
       }
       return { ...field, ...update.patch };
@@ -33,6 +43,13 @@ function applyPatch(field: FormField, update: FieldUpdate): FormField {
   }
 }
 
+function retainValue(field: FormField, value: string) {
+  if (!value || !field.options) return value;
+  const allowed = new Set(field.options.map((o) => o.value));
+  if (field.type === 'checkbox')
+    return writeChoices((readChoices(value) ?? []).filter((v) => allowed.has(v))) || undefined;
+  return allowed.has(value) ? value : undefined;
+}
 // 调用方已确认采用远程配置。保留仍适用的本地填写值，清除旧规则产生的错误。
 function applyRemoteDraft(state: EditorState, draft: Draft): EditorState {
   const { schema, version } = draft;
@@ -41,21 +58,20 @@ function applyRemoteDraft(state: EditorState, draft: Draft): EditorState {
   const previousTypes = new Map(state.schema.fields.map((field) => [field.id, field.type]));
   const fields = new Map(schema.fields.map((field) => [field.id, field]));
   const entries = Object.entries(state.formValues);
-  const retained = entries.filter(([id, value]) => {
+  const retained: Record<string, string> = Object.create(null);
+  for (const [id, value] of entries) {
     const field = fields.get(id);
-    if (!field || previousTypes.get(id) !== field.type) return false;
-    return (
-      field.type !== 'select' || !value || field.options.some((option) => option.value === value)
-    );
-  });
+    if (!field || previousTypes.get(id) !== field.type) continue;
+    const next = retainValue(field, value);
+    if (next !== undefined) retained[id] = next;
+  }
   return {
     ...state,
     schema,
     confirmedVersion: version,
     dirty: false,
     selectedFieldId: fields.has(state.selectedFieldId) ? state.selectedFieldId : '',
-    formValues:
-      retained.length === entries.length ? state.formValues : Object.fromEntries(retained),
+    formValues: entries.every(([id, v]) => retained[id] === v) ? state.formValues : { ...retained },
     errors: {},
   };
 }
@@ -109,15 +125,19 @@ function editReducer(state: EditorState, action: LocalEditAction): EditorState {
       if (nextField === fields[index]) return state;
       const nextFields = [...fields];
       nextFields[index] = nextField;
-      const lostOption =
-        nextField.type === 'select' &&
-        'options' in action.patch &&
-        formValues[fieldId] &&
-        !nextField.options.some((option) => option.value === formValues[fieldId]);
+      let nextValues = formValues;
+      if ('options' in action.patch && Object.hasOwn(formValues, fieldId)) {
+        const value = retainValue(nextField, formValues[fieldId]);
+        if (value !== formValues[fieldId])
+          nextValues =
+            value === undefined
+              ? withoutField(formValues, fieldId)
+              : { ...formValues, [fieldId]: value };
+      }
       return {
         ...state,
         schema: { ...schema, fields: nextFields },
-        formValues: lostOption ? withoutField(formValues, fieldId) : formValues,
+        formValues: nextValues,
         errors: withoutField(errors, fieldId),
       };
     }

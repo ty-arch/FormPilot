@@ -7,10 +7,10 @@ body:has(.editor) {
 }
 .editor {
   min-height: 100dvh;
-  color: #163f38;
+  color: #202440;
   background:
-    radial-gradient(#cfded9 0.9px, transparent 1px) 0 0/19px 19px,
-    #f1f6f4;
+    radial-gradient(#cdd2e9 0.9px, transparent 1px) 0 0/19px 19px,
+    #f5f6fc;
   font:
     15px/1.6 system-ui,
     'Microsoft YaHei',
@@ -27,14 +27,14 @@ body:has(.editor) {
   cursor: pointer;
 }
 .editor :focus-visible {
-  outline: 3px solid #70c4ae;
+  outline: 3px solid #8884f8;
   outline-offset: 2px;
 }
 .editor-bar {
   display: flex;
   align-items: center;
   gap: 24px;
-  background: #113f39;
+  background: #202044;
   color: white;
   padding: 14px 4%;
 }
@@ -48,8 +48,8 @@ body:has(.editor) {
 }
 .editor-bar button {
   margin-left: auto;
-  background: #aff1d6;
-  color: #104838;
+  background: #d6d5ff;
+  color: #262569;
   font-weight: 600;
   flex: none;
 }
@@ -74,10 +74,10 @@ body:has(.editor) {
 .editor-canvas {
   min-width: 0;
   background: white;
-  border: 1px solid #d8e5df;
+  border: 1px solid #dee1f0;
   border-radius: 16px;
   padding: 20px;
-  box-shadow: 0 6px 22px #163f380a;
+  box-shadow: 0 6px 22px #2024400a;
 }
 .editor-panel h2 {
   margin: 0 0 16px;
@@ -89,13 +89,13 @@ body:has(.editor) {
   gap: 10px;
   width: 100%;
   margin-top: 10px;
-  background: #f4f8f6;
-  color: #47615b;
+  background: #f5f6fc;
+  color: #484d6b;
   cursor: pointer;
 }
 .library span {
-  background: #d8f1e6;
-  color: #116c54;
+  background: #e2e3ff;
+  color: #4338ca;
   border-radius: 7px;
   width: 28px;
   font: bold 16px/28px system-ui;
@@ -105,11 +105,11 @@ body:has(.editor) {
 }
 .editor-canvas header {
   margin: 8px 14px 20px;
-  border-bottom: 1px solid #e1ebe6;
+  border-bottom: 1px solid #e6e7f3;
   padding-bottom: 20px;
 }
 .editor-canvas small {
-  color: #146d57;
+  color: #4338ca;
   font-weight: 600;
 }
 .editor-canvas h1 {
@@ -117,13 +117,13 @@ body:has(.editor) {
   font-size: 26px;
 }
 .editor p {
-  color: #59726b;
+  color: #5a607b;
   margin: 4px 0 0;
   font-size: 14px;
 }
 .library button:hover {
-  background: #dfefe8;
-  color: #105c49;
+  background: #e2e4ff;
+  color: #3730a3;
 }
 .editor-field {
   position: relative;
@@ -135,7 +135,7 @@ body:has(.editor) {
   padding: 14px;
   cursor: pointer;
 }
-.editor-field label {
+.editor-field :is(.schema-form__field label, .fp-options legend) {
   padding-right: 164px;
   min-height: 32px;
 }
@@ -150,8 +150,8 @@ body:has(.editor) {
   min-height: 34px;
   padding: 4px 10px;
   font-size: 13px;
-  color: #246452;
-  background: #e4f1ec;
+  color: #3c4197;
+  background: #ebedff;
   border-radius: 7px;
 }
 .field-actions .field-delete {
@@ -162,12 +162,12 @@ body:has(.editor) {
   box-shadow: inset 0 0 0 1px currentColor;
 }
 .field-actions button:disabled {
-  background: #f4f6f5;
-  color: #8c9994;
+  background: #f5f6fa;
+  color: #8990a8;
   cursor: not-allowed;
 }
 @container (max-width: 348px) {
-  .editor-field label {
+  .editor-field :is(.schema-form__field label, .fp-options legend) {
     padding-right: 0;
     min-height: 0;
   }
@@ -182,20 +182,20 @@ body:has(.editor) {
   }
 }
 .editor-field:hover {
-  background: #f6faf9;
+  background: #f7f8ff;
 }
 .editor-field[data-selected='true'] {
-  background: #effaf5;
-  border-color: #269276;
-  box-shadow: inset 3px 0 #269276;
+  background: #f3f3ff;
+  border-color: #6158e2;
+  box-shadow: inset 3px 0 #6158e2;
 }
 .editor-field select:invalid,
 .editor-field input::placeholder {
-  color: #687b76;
+  color: #68708b;
 }
 .properties code {
-  color: #196752;
-  background: #edf7f1;
+  color: #4338ca;
+  background: #eff0ff;
   border-radius: 5px;
   padding: 4px 8px;
 }
@@ -207,7 +207,7 @@ body:has(.editor) {
   min-width: 0;
   width: 100%;
   padding: 9px;
-  border: 1px solid #afbfbb;
+  border: 1px solid #b5bbd1;
   border-radius: 8px;
   color: inherit;
 }
@@ -225,19 +225,19 @@ body:has(.editor) {
 }
 .properties .property-check + .property-check {
   margin-top: 0;
-  border-top: 1px solid #e1ebe6;
+  border-top: 1px solid #e6e7f3;
 }
 .property-check input {
   width: 19px;
   height: 19px;
   margin: 0;
   cursor: pointer;
-  accent-color: #146d57;
+  accent-color: #4338ca;
 }
-.field-content :is(input, select):disabled {
+.field-content :is(input, select, textarea):disabled {
   pointer-events: none;
-  color: #657570;
-  background: #eef2f1;
+  color: #606883;
+  background: #f0f1f7;
 }
 .properties > button {
   background: #fff2f1;
@@ -266,15 +266,15 @@ body:has(.editor) {
   padding: 6px 9px;
 }
 .option-row button:disabled {
-  color: #71817b;
-  background: #eef2f1;
+  color: #67708a;
+  background: #f0f1f7;
   cursor: not-allowed;
 }
 .option-add {
   width: 100%;
   margin-top: 6px;
-  background: #e4f1ec;
-  color: #146d57;
+  background: #ebedff;
+  color: #4338ca;
 }
 .option-list button:enabled:hover {
   box-shadow: inset 0 0 0 1px currentColor;
@@ -286,7 +286,8 @@ body:has(.editor) {
   }
   .library {
     grid-column: 1/-1;
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
     gap: 8px;
     align-items: center;
     padding: 12px;
@@ -304,6 +305,9 @@ body:has(.editor) {
 @media (max-width: 640px) {
   .editor-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .library {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .editor-bar {
     gap: 10px;
@@ -334,21 +338,21 @@ body:has(.editor) {
   width: min(100%, 520px);
   padding: clamp(20px, 5vw, 40px);
   background: white;
-  border: 1px solid #cfe3dc;
+  border: 1px solid #d6daf1;
   border-radius: 18px;
-  box-shadow: 0 12px 40px #113f3912;
+  box-shadow: 0 12px 40px #20204412;
 }
 .draft-recovery h1 {
   font-size: 25px;
   margin: 12px 0;
 }
 .draft-recovery button {
-  background: #e4f2ed;
-  color: #113f39;
+  background: #ebedff;
+  color: #202044;
   margin: 4px 8px 4px 0;
 }
 .draft-recovery section > button:first-of-type {
-  background: #113f39;
+  background: #202044;
   color: white;
 }
 .draft-recovery button.danger {
@@ -364,8 +368,8 @@ body:has(.editor) {
   flex-wrap: wrap;
   gap: 6px 14px;
   padding: 7px 4%;
-  color: #28584e;
-  background: #e1f3ec;
+  color: #3c4187;
+  background: #ebecff;
   font-size: 14px;
 }
 .draft-status[data-warning='true'] {
@@ -377,7 +381,7 @@ body:has(.editor) {
   color: inherit;
   font-weight: 600;
   background: #ffffffcf;
-  border: 1px solid #163f382b;
+  border: 1px solid #2024402b;
 }
 .draft-status button:hover {
   background: white;

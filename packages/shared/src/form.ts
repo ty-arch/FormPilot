@@ -30,29 +30,44 @@ export const SelectOptionSchema = z.object({
 
 export type SelectOption = ReadonlyKeys<z.infer<typeof SelectOptionSchema>, 'value'>;
 
-export const SelectFieldSchema = z
-  .object({
-    type: z.literal('select'),
-    options: z.array(SelectOptionSchema).min(1),
-    placeholder: z.string().optional(),
-    maxLength: z.never().optional(),
-    max: z.never().optional(),
-    min: z.never().optional(),
-  })
-  .superRefine(({ options }, ctx) => {
-    const set = new Set<string>();
-    for (let i = 0; i <= options.length - 1; i++) {
-      const { value } = options[i];
-      if (set.has(value)) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `options 中 ${value} 重复出现`,
-          path: ['options', i, 'value'],
-        });
+function choiceSchema<T extends 'select' | 'checkbox' | 'radio'>(type: T) {
+  return z
+    .object({
+      type: z.literal(type),
+      options: z.array(SelectOptionSchema).min(1),
+      placeholder: z.string().optional(),
+      maxLength: z.never().optional(),
+      max: z.never().optional(),
+      min: z.never().optional(),
+    })
+    .superRefine(({ options }, ctx) => {
+      const set = new Set<string>();
+      for (let i = 0; i <= options.length - 1; i++) {
+        const { value } = options[i];
+        if (set.has(value)) {
+          ctx.addIssue({
+            code: 'custom',
+            message: `options 中 ${value} 重复出现`,
+            path: ['options', i, 'value'],
+          });
+        }
+        set.add(value);
       }
-      set.add(value);
-    }
-  });
+    });
+}
+export const SelectFieldSchema = choiceSchema('select');
+export const RadioFieldSchema = choiceSchema('radio');
+export const CheckboxFieldSchema = choiceSchema('checkbox');
+export const TextareaFieldSchema = InputFieldSchema.extend({ type: z.literal('textarea') });
+export const NumberFieldSchema = InputFieldSchema.extend({
+  type: z.literal('number'),
+  maxLength: z.never().optional(),
+  min: z.number().optional(),
+  max: z.number().optional(),
+}).refine(({ min, max }) => min === undefined || max === undefined || min <= max, {
+  path: ['max'],
+  message: '最大值不能小于最小值',
+});
 
 type SelectFieldRaw = z.infer<typeof SelectFieldSchema>;
 
@@ -76,9 +91,21 @@ export const DateFieldSchema = z
 
 export type DateField = z.infer<typeof DateFieldSchema>;
 
-export type FormField = BaseField & (InputField | SelectField | DateField);
+export type FormField = BaseField &
+  (
+    | InputField
+    | SelectField
+    | DateField
+    | z.infer<typeof TextareaFieldSchema>
+    | z.infer<typeof NumberFieldSchema>
+    | (Omit<SelectField, 'type'> & ({ type: 'radio' } | { type: 'checkbox' }))
+  );
 
 export const FormFieldSchema = z.discriminatedUnion('type', [
+  CheckboxFieldSchema.safeExtend(BaseFieldSchema.shape),
+  RadioFieldSchema.safeExtend(BaseFieldSchema.shape),
+  TextareaFieldSchema.safeExtend(BaseFieldSchema.shape),
+  NumberFieldSchema.safeExtend(BaseFieldSchema.shape),
   InputFieldSchema.safeExtend(BaseFieldSchema.shape),
   SelectFieldSchema.safeExtend(BaseFieldSchema.shape),
   DateFieldSchema.safeExtend(BaseFieldSchema.shape),

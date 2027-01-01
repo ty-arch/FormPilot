@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 
 import { DraftSchema, type Draft, type FormSchema } from '@formpilot/shared';
 import type { DraftRepository, SaveDraftResult } from './draftRepository.ts';
@@ -55,6 +55,18 @@ function toDraft(row: DraftRow): Draft {
   }
 
   return result.data;
+}
+
+// 加锁查询只接收事务连接，避免 pool.query 在单条语句结束时就释放锁。
+export async function findDraftByIdForUpdate(
+  client: PoolClient,
+  id: string,
+): Promise<Draft | undefined> {
+  const { rows } = await client.query<DraftRow>(
+    'SELECT id, title, config, version, updated_at FROM drafts WHERE id = $1 FOR UPDATE',
+    [id],
+  );
+  return rows.length === 0 ? undefined : toDraft(rows[0]);
 }
 
 export class PostgresDraftRepository implements DraftRepository {

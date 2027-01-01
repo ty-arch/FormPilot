@@ -1,3 +1,4 @@
+import AdditionalField from './AdditionalField';
 import { useId } from 'react';
 import type { FormField } from '../../types/form';
 import { assertNever } from '../../utils/assertNever';
@@ -21,6 +22,11 @@ export default function FieldRenderer({ field, error, ...props }: FieldRendererP
   const other = { ...props, errorId: message ? errorId : undefined };
   const render = () => {
     switch (field.type) {
+      case 'number':
+      case 'textarea':
+      case 'radio':
+      case 'checkbox':
+        return <AdditionalField field={field} {...other} />;
       case 'input':
         return <InputField field={field} {...other} />;
       case 'select':

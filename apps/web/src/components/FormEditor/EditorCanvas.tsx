@@ -36,7 +36,7 @@ export default function EditorCanvas({
         <EditorField
           key={field.id}
           field={field}
-          value={formValues[field.id] ?? ''}
+          value={Object.hasOwn(formValues, field.id) ? formValues[field.id] : ''}
           selected={selectedFieldId === field.id}
           onSelect={onSelect}
           onFormChange={onFormChange}

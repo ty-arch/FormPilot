@@ -3,12 +3,18 @@ import type { ChangeProperty, SelectOption } from '../../types/form';
 import { createOption } from '../../utils/createField';
 
 interface SelectPropertyProps {
+  dropdown?: boolean;
   options: SelectOption[];
   placeholder?: string;
   onChange: ChangeProperty<'select'>;
 }
 
-export default function SelectProperty({ options, placeholder, onChange }: SelectPropertyProps) {
+export default function SelectProperty({
+  dropdown = true,
+  options,
+  placeholder,
+  onChange,
+}: SelectPropertyProps) {
   const [draft, setDraft] = useState<SelectOption | null>(null);
 
   const handleRename = (value: string, label: string) => {
@@ -43,14 +49,18 @@ export default function SelectProperty({ options, placeholder, onChange }: Selec
 
   return (
     <>
-      <label htmlFor="editor-select-placeholder">占位提示</label>
-      <input
-        id="editor-select-placeholder"
-        value={placeholder ?? ''}
-        onChange={(e) => onChange('placeholder', e.currentTarget.value)}
-      />
+      {dropdown && (
+        <>
+          <label htmlFor="editor-select-placeholder">占位提示</label>
+          <input
+            id="editor-select-placeholder"
+            value={placeholder ?? ''}
+            onChange={(e) => onChange('placeholder', e.currentTarget.value)}
+          />
+        </>
+      )}
       <fieldset className="option-list">
-        <legend>下拉选项</legend>
+        <legend>{dropdown ? '下拉选项' : '选项'}</legend>
         {options.map(({ value, label }, index) => (
           <div key={value} className="option-row">
             <input

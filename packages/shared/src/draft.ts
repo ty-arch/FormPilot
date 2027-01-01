@@ -51,6 +51,10 @@ export const ApiErrorSchema = z.object({
     'DRAFT_ID_MISMATCH',
     'DRAFT_VERSION_CONFLICT',
     'INTERNAL_ERROR',
+    'INVALID_PUBLISH',
+    'NOT_PUBLISHED',
+    'INVALID_SUBMISSION',
+    'SUBMISSION_CONFLICT',
   ]),
   message: z.string(),
 });

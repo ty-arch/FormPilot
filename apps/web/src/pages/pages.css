@@ -1,0 +1,233 @@
+body {
+  margin: 0;
+}
+.fp-admin,
+.fp-center,
+.fp-public {
+  font:
+    16px/1.6 system-ui,
+    'Microsoft YaHei',
+    sans-serif;
+  color: #202440;
+  background: #f6f7fc;
+  min-height: 100dvh;
+  box-sizing: border-box;
+}
+.fp-admin * {
+  box-sizing: border-box;
+}
+.fp-admin a,
+.fp-center a,
+.fp-public a {
+  color: inherit;
+  text-decoration: none;
+}
+.fp-admin header {
+  background: #202044;
+  color: #f2f3ff;
+}
+.fp-admin nav,
+.fp-admin main {
+  width: min(1120px, 92%);
+  margin: auto;
+}
+.fp-admin nav,
+.fp-toolbar,
+.fp-intro,
+.fp-cards a > div {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 3vw, 32px);
+}
+.fp-admin nav {
+  height: 72px;
+  font-size: 14px;
+}
+.fp-admin nav .schema-form__brand {
+  font-size: 20px;
+  margin-right: auto;
+  color: #dddeff;
+}
+.fp-admin nav a:hover {
+  text-decoration: underline;
+}
+.fp-admin main {
+  padding: clamp(24px, 5vw, 60px) 0;
+}
+.fp-toolbar,
+.fp-intro,
+.fp-cards a > div {
+  justify-content: space-between;
+}
+.fp-intro {
+  padding: clamp(24px, 4vw, 46px);
+  background:
+    repeating-radial-gradient(
+        circle at 96% 150%,
+        transparent 0 20px,
+        #5146d515 21px 22px,
+        transparent 23px 27px
+      )
+      right/42% 100% no-repeat,
+    linear-gradient(110deg, #eff0ff, #d3d6ff);
+  border-radius: 22px;
+  flex-wrap: wrap;
+}
+.fp-intro small {
+  letter-spacing: 2px;
+  font-weight: 700;
+  color: #4840b7;
+}
+.fp-admin h1 {
+  font-size: clamp(28px, 4vw, 40px);
+  margin: 6px 0;
+}
+.fp-admin p {
+  margin: 0;
+  color: #515976;
+  font-size: 15px;
+}
+.fp-toolbar {
+  margin: 36px 0 20px;
+}
+.fp-toolbar h2 {
+  font-size: 19px;
+  margin: 0;
+  flex: none;
+}
+.fp-toolbar h2 span {
+  font-size: 14px;
+  background: #e7e9fa;
+  padding: 3px 9px;
+  border-radius: 24px;
+}
+.fp-toolbar > .ant-input-affix-wrapper {
+  max-width: 300px;
+}
+.fp-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 20px;
+}
+.fp-cards a,
+.fp-account {
+  padding: 24px;
+  background: white;
+  border: 1px solid #dee1f0;
+  border-radius: 18px;
+  box-shadow: 0 8px 20px #21205b06;
+}
+.fp-cards a:hover {
+  border-color: #736be9;
+}
+.fp-cards a > div {
+  font-size: 14px;
+  color: #565e7f;
+}
+.fp-cards h3 {
+  overflow-wrap: anywhere;
+  font-size: 21px;
+  margin: 24px 0 12px;
+}
+.fp-cards .anticon-file-text {
+  font-size: 24px;
+  color: #4f46d8;
+  background: #eeedff;
+  padding: 12px;
+  border-radius: 14px;
+}
+.fp-cards small {
+  background: #f5f6fc;
+  border-radius: 30px;
+  padding: 4px 12px;
+}
+.fp-account {
+  max-width: 440px;
+  margin: auto;
+  padding: 32px;
+}
+.fp-account h1 {
+  font-size: 24px;
+}
+.fp-account form {
+  margin: 24px 0;
+}
+.fp-center,
+.fp-public {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 24px 12px;
+}
+.fp-public > .schema-form {
+  width: min(100%, 580px);
+}
+.fp-public p {
+  margin: 0;
+}
+@media (max-width: 540px) {
+  .fp-admin nav {
+    font-size: 13px;
+    height: 60px;
+    gap: 10px;
+  }
+  .fp-admin nav .schema-form__brand {
+    font-size: 16px;
+  }
+  .fp-toolbar h2 {
+    font-size: 16px;
+  }
+  .fp-intro {
+    background: #e7e8ff;
+  }
+  .editor-bar {
+    gap: 12px;
+  }
+  .editor-bar span {
+    padding-left: 8px;
+  }
+  .editor-bar button {
+    padding: 8px;
+  }
+}
+
+.fp-conflict {
+  box-sizing: border-box;
+  width: min(100%, 580px);
+  background: white;
+  border: 1px solid #c5c8f2;
+  border-radius: 16px;
+  padding: 20px;
+}
+.fp-conflict::backdrop {
+  background: #14153866;
+}
+.fp-conflict [role='alert'] {
+  font-weight: 600;
+}
+.fp-recovery-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.fp-conflict .fp-recovery-actions {
+  margin-top: 16px;
+}
+.fp-recovery-actions button {
+  font: inherit;
+  border-radius: 10px;
+  padding: 9px 16px;
+  cursor: pointer;
+  color: #383780;
+  background: #eeefff;
+  border: 1px solid #c5c8f2;
+}
+.fp-recovery-actions button:last-child {
+  background: #4844c6;
+  border-color: #4844c6;
+  color: white;
+}

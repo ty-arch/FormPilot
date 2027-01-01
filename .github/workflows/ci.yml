@@ -1,0 +1,42 @@
+name: FormPilot CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: formpilot
+      PGDATABASE: formpilot
+      PGPASSWORD: ci-only
+      PGPORT: '5432'
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: formpilot
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: formpilot
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U formpilot" --health-interval 3s
+          --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g pnpm@11.21.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm --filter @formpilot/server typecheck
+      - run: pnpm -r --if-present test
+      - run: pnpm --filter @formpilot/server db:migrate
+      - run: pnpm --filter @formpilot/server test:integration
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - run: docker compose config -q
+      - run: docker compose build

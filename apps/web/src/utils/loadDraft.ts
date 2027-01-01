@@ -51,10 +51,15 @@ function validField(field: unknown) {
       (field.max === undefined || typeof field.max === 'string')
     );
   if (field.placeholder !== undefined && typeof field.placeholder !== 'string') return false;
-  if (field.type === 'input')
+  if (field.type === 'number')
+    return (
+      (field.min === undefined || typeof field.min === 'number') &&
+      (field.max === undefined || typeof field.max === 'number')
+    );
+  if (field.type === 'input' || field.type === 'textarea')
     return field.maxLength === undefined || typeof field.maxLength === 'number';
   return (
-    field.type === 'select' &&
+    (field.type === 'select' || field.type === 'radio' || field.type === 'checkbox') &&
     Array.isArray(field.options) &&
     field.options.length > 0 &&
     field.options.every(

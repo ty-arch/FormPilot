@@ -31,6 +31,27 @@ test('GET /health', async (t) => {
   assert.equal((await request(t, 'GET', '/health')).status, 200);
 });
 
+test('就绪检查随依赖恢复，数据库异常不泄露信息也不影响存活检查', async (t) => {
+  let offline = true;
+  const server = createAppServer(new MemoryDraftRepository(), undefined, async () => {
+    if (offline) throw new Error('private database detail');
+  });
+  server.listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await once(server, 'listening');
+  const url = 'http://127.0.0.1:' + server.address().port;
+  const failed = await fetch(url + '/ready');
+  assert.equal(failed.status, 503);
+  assert.deepEqual(await failed.json(), { ok: false });
+  assert.equal((await fetch(url + '/health')).status, 200);
+  assert.equal((await fetch(url + '/ready', { method: 'POST' })).status, 405);
+  offline = false;
+  const ready = await fetch(url + '/ready');
+  assert.equal(ready.status, 200);
+  assert.equal(ready.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await ready.json(), { ok: true });
+});
+
 test('POST /health 仅允许 GET', async (t) => {
   const res = await request(t, 'POST', '/health');
   assert.equal(res.status, 405);

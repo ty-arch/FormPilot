@@ -1,3 +1,4 @@
+import { createPublicForms } from './publicForms.ts';
 import { once } from 'node:events';
 import { createServer, type ServerResponse } from 'node:http';
 import { parseEnv } from './config/env.ts';
@@ -20,10 +21,14 @@ export function handleRequestError(res: ServerResponse): void {
   sendJson(res, { code: 'INTERNAL_ERROR', message: '服务器内部错误' }, { status: 500 });
 }
 
-export function createAppServer(repository: DraftRepository) {
+export function createAppServer(
+  repository: DraftRepository,
+  publicForms?: ReturnType<typeof createPublicForms>,
+  checkReady?: () => Promise<void>,
+) {
   const service = createDraftService(repository);
   return createServer((req, res) => {
-    handleRequest(service, req, res).catch((error) => {
+    handleRequest(service, req, res, publicForms, checkReady).catch((error) => {
       console.error(req.method, req.url?.split('?')[0], error);
       handleRequestError(res);
     });
@@ -35,8 +40,17 @@ if (import.meta.main) {
   try {
     // 在对外提供服务前确认数据库可用且已迁移。
     await pool.query('SELECT id, title, config, version, updated_at FROM drafts LIMIT 0');
-    const server = createAppServer(new PostgresDraftRepository(pool));
-    server.listen(3000, '127.0.0.1');
+    await pool.query('SELECT id FROM published_versions LIMIT 0');
+    await pool.query('SELECT id FROM submissions LIMIT 0');
+    const server = createAppServer(
+      new PostgresDraftRepository(pool),
+      createPublicForms(pool),
+      async () => {
+        const probe = { text: 'SELECT 1', query_timeout: 1500 };
+        await pool.query(probe);
+      },
+    );
+    server.listen(3000, process.env.HOST ?? '127.0.0.1');
     await once(server, 'listening');
     console.log('FormPilot API http://127.0.0.1:3000/health');
 
